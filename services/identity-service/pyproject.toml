@@ -17,12 +17,16 @@ dependencies = [
     "redis>=5,<7",
     # Async AMQP client: readiness now, publisher/consumer in the outbox step.
     "aio-pika>=9,<10",
+    # Vendor-neutral tracing. Console export locally; OTLP collector later.
+    "opentelemetry-api>=1.28,<2",
+    "opentelemetry-sdk>=1.28,<2",
 ]
 
 [project.optional-dependencies]
 dev = [
-    # Required by starlette's TestClient; lets us test the app without a live socket.
-    "httpx>=0.27,<1",
+    # Starlette's TestClient prefers httpx2; the older httpx now emits a
+    # deprecation warning that would pollute every CI run.
+    "httpx2>=2,<3",
     "mypy>=1.11,<2",
     "pytest>=8,<10",
     "ruff>=0.6,<1",
