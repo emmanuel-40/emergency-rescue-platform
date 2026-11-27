@@ -11,9 +11,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     """Runtime settings for this service.
 
-    Credentials are deliberately absent: this skeleton boots with no external
-    dependencies. Database and broker settings are added in the infrastructure
-    step, and secrets will come from the environment at that point.
+    Every variable is prefixed with ``IDENTITY_``. Dependency URLs default to
+    localhost for running the app directly from the service folder; Compose
+    overrides them with container DNS names. All credentials here are DEMO-only.
     """
 
     model_config = SettingsConfigDict(
@@ -25,6 +25,14 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     host: str = "0.0.0.0"
     port: int = Field(default=8001, ge=1, le=65535)
+
+    # DEMO-only defaults; Compose overrides all three with container DNS names.
+    database_url: str = "postgresql://identity:demo@localhost:5432/identity"
+    redis_url: str = "redis://localhost:6379/0"
+    rabbitmq_url: str = "amqp://demo:demo@localhost:5672/"
+
+    # Every outbound probe has a bound so a hung dependency cannot hang readiness.
+    readiness_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
 
 
 @lru_cache

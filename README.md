@@ -18,7 +18,7 @@ python -m venv .venv
 
 The server listens on `http://localhost:8001`. Check
 `/health/live`, `/health/ready` and `/docs`.
-Readiness is a documented stub until infrastructure is added.
+`/health/ready` probes the real dependencies; see the Compose section below.
 
 ## Start the local infrastructure (step 2)
 
@@ -41,6 +41,16 @@ docker compose exec db psql -U identity -d identity -c "SELECT PostGIS_Version()
 docker compose exec redis redis-cli ping
 docker compose exec rabbitmq rabbitmq-diagnostics -q ping
 Invoke-WebRequest http://localhost:8001/health/live
+Invoke-WebRequest http://localhost:8001/health/ready
+```
+
+`/health/ready` returns `ready` when Postgres, Redis and RabbitMQ all answer.
+Postgres and RabbitMQ are critical (failure → HTTP 503); Redis is optional, so
+losing it returns 200 with `degraded`. To see graceful degradation yourself:
+```powershell
+docker compose stop redis
+Invoke-WebRequest http://localhost:8001/health/ready
+docker compose start redis
 ```
 
 Stop without losing Postgres data:

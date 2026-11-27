@@ -10,6 +10,13 @@ dependencies = [
     "pydantic-settings>=2,<3",
     # Local ASGI server. The [standard] extra gives fast reload/uvloop where available.
     "uvicorn[standard]>=0.30,<1",
+    # Readiness must probe a real Postgres connection and will later be the
+    # SQLAlchemy 2 async driver for this service's own database.
+    "asyncpg>=0.29,<1",
+    # Async client for the ephemeral Redis state used by GPS and realtime.
+    "redis>=5,<7",
+    # Async AMQP client: readiness now, publisher/consumer in the outbox step.
+    "aio-pika>=9,<10",
 ]
 
 [project.optional-dependencies]
@@ -44,3 +51,9 @@ python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
 warn_unreachable = true
+
+# asyncpg does not ship a py.typed marker; readiness still uses it with a
+# bounded timeout and catches any exception, so an untyped import is safe here.
+[[tool.mypy.overrides]]
+module = ["asyncpg.*"]
+ignore_missing_imports = true
