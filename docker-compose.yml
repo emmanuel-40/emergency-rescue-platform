@@ -1,0 +1,68 @@
+name: emergency-rescue-demo
+
+# Every binding is loopback-only: demo credentials must not be reachable
+# from another machine on the network. See ADR-0002.
+services:
+  db:
+    image: postgis/postgis:16-3.5-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-identity}
+      POSTGRES_USER: ${POSTGRES_USER:-identity}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-demo_only_do_not_use}
+    # No host port: other containers reach this by the name `db`. Host
+    # inspection uses `docker compose exec db psql ...`, which needs no
+    # published port and avoids colliding with local Postgres installs.
+    volumes:
+      - identity_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-identity} -d ${POSTGRES_DB:-identity}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    # Redis holds ephemeral data only (latest GPS positions, pub/sub), so
+    # persistence is intentionally disabled for the local demo.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-demo}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-demo_only_do_not_use}
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  identity:
+    # Profiles let us start one service at a time on a 2-core laptop.
+    profiles: ["identity"]
+    build: ./services/identity-service
+    environment:
+      IDENTITY_SERVICE_NAME: identity
+      IDENTITY_ENVIRONMENT: local-docker
+      IDENTITY_LOG_LEVEL: INFO
+      IDENTITY_HOST: 0.0.0.0
+      IDENTITY_PORT: 8001
+    ports:
+      - "127.0.0.1:${IDENTITY_HOST_PORT:-8001}:8001"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  identity_db_data:
