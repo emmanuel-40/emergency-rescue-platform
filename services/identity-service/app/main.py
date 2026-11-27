@@ -12,9 +12,11 @@ from fastapi import FastAPI, Request, Response
 from app.api.health import router as health_router
 from app.core.config import Settings, get_settings
 from app.core.logging import CORRELATION_ID, configure_logging
+from app.core.tracing import attach_correlation_id, setup_tracing
 
 settings: Settings = get_settings()
 configure_logging(settings.log_level)
+setup_tracing(settings)
 
 logger = logging.getLogger("identity.access")
 MAX_CORRELATION_ID_LENGTH = 64
@@ -22,7 +24,7 @@ MAX_CORRELATION_ID_LENGTH = 64
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """No clients to open yet; dependency clients are added in later steps."""
+    """No long-lived clients yet; SimpleSpanProcessor needs no shutdown."""
     yield
 
 
@@ -65,6 +67,7 @@ def create_app() -> FastAPI:
             else str(uuid.uuid4())
         )
         token = CORRELATION_ID.set(incoming)
+        attach_correlation_id(incoming)
         try:
             response = await call_next(request)
             response.headers["X-Correlation-ID"] = incoming

@@ -57,3 +57,13 @@ Stop without losing Postgres data:
 ```powershell
 docker compose --profile identity down
 ```
+
+## CI and tracing (step 4)
+
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request:
+Ruff, mypy and pytest with Python 3.12. Run the same three commands locally
+before pushing so CI never surprises you.
+
+FastAPI emits a server span per request, and our middleware adds the same
+`X-Correlation-ID` as the JSON logs to it. Locally spans are printed to
+stdout; a collector is not needed. See ADR-0004.

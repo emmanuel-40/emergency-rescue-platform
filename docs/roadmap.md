@@ -3,7 +3,7 @@ Foundation (compose, CI, logging, tracing skeleton)
         correlation IDs (ADR-0001)
   - [x] Compose infrastructure (Postgres/PostGIS, Redis, RabbitMQ) — ADR-0002
   - [x] Real readiness checks and graceful Redis degradation — ADR-0003
-  - [ ] CI (Ruff, mypy, pytest) and tracing skeleton
+  - [x] CI (Ruff, mypy, pytest) and tracing skeleton — ADR-0004
 Identity
 Outbox and events
 Registry and onboarding
