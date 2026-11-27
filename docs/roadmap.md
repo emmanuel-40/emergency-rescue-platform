@@ -2,7 +2,7 @@ Foundation (compose, CI, logging, tracing skeleton)
   - [x] Identity service skeleton: health endpoints, typed config, JSON logs,
         correlation IDs (ADR-0001)
   - [x] Compose infrastructure (Postgres/PostGIS, Redis, RabbitMQ) — ADR-0002
-  - [ ] Real readiness checks and graceful Redis degradation
+  - [x] Real readiness checks and graceful Redis degradation — ADR-0003
   - [ ] CI (Ruff, mypy, pytest) and tracing skeleton
 Identity
 Outbox and events
