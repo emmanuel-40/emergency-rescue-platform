@@ -96,3 +96,15 @@ docker compose --profile identity-tests run --rm identity-tests
 
 Host `pytest` skips the database-backed tests; the `identity-tests` profile
 runs them inside a container against the real Compose database.
+
+## Login (step 7)
+
+`POST /v1/auth/login` exchanges DEMO credentials for a 15-minute signed bearer
+token. Send it as `Authorization: Bearer <token>` to `GET /v1/identities/me`.
+Unknown emails, inactive identities and wrong passwords all return the same
+generic 401. The signing key defaults to a DEMO-only value in `.env.example`
+and must be overridden outside the local demo. See ADR-0007.
+
+```powershell
+docker compose --profile identity-tests run --rm identity-tests
+```

@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
+from argon2.exceptions import VerificationError
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,7 +27,8 @@ def verify_password(password_hash: str, password: str) -> bool:
     """Constant-time check used by the future login endpoint."""
     try:
         return _hasher.verify(password_hash, password)
-    except VerifyMismatchError:
+    except VerificationError:
+        # Also covers malformed stored hashes (e.g. a legacy DEMO row).
         return False
 
 
@@ -44,4 +46,18 @@ async def create_identity(session: AsyncSession, payload: IdentityCreate) -> Ide
         await session.rollback()
         raise EmailAlreadyActiveError from exc
     await session.refresh(identity)
+    return identity
+
+
+async def authenticate(
+    session: AsyncSession, email: str, password: str
+) -> Identity | None:
+    """Return an active identity only for a valid password; never leak which check failed."""
+    identity = await session.scalar(
+        select(Identity).where(
+            Identity.email == email, Identity.is_active.is_(True)
+        )
+    )
+    if identity is None or not verify_password(identity.password_hash, password):
+        return None
     return identity

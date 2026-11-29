@@ -7,7 +7,7 @@ Foundation (compose, CI, logging, tracing skeleton)
 Identity
   - [x] SQLAlchemy 2 async engine and first Alembic migration — ADR-0005
   - [x] Registration endpoint and Argon2id password hashing — ADR-0006
-  - [ ] Login and token handling
+  - [x] Login and short-lived access tokens — ADR-0007
 Outbox and events
 Registry and onboarding
 Incident
