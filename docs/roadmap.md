@@ -6,7 +6,7 @@ Foundation (compose, CI, logging, tracing skeleton)
   - [x] CI (Ruff, mypy, pytest) and tracing skeleton — ADR-0004
 Identity
   - [x] SQLAlchemy 2 async engine and first Alembic migration — ADR-0005
-  - [ ] Registration endpoint and password hashing
+  - [x] Registration endpoint and Argon2id password hashing — ADR-0006
   - [ ] Login and token handling
 Outbox and events
 Registry and onboarding
