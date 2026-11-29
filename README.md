@@ -82,3 +82,17 @@ docker compose exec db psql -U identity -d identity -c "\dt"
 The `identities` table has a role check constraint and a partial unique index
 so only one **active** identity can use an email. Seed data is DEMO-only.
 See ADR-0005.
+
+## Registration (step 6)
+
+`POST /v1/identities` accepts `email`, `display_name` and `password`, returns
+201 with a public identity (never a password or hash), and returns 409 for a
+duplicate active email. Passwords are hashed with Argon2id. See ADR-0006.
+
+```powershell
+docker compose exec identity alembic upgrade head
+docker compose --profile identity-tests run --rm identity-tests
+```
+
+Host `pytest` skips the database-backed tests; the `identity-tests` profile
+runs them inside a container against the real Compose database.

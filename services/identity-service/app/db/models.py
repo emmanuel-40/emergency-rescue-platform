@@ -22,6 +22,8 @@ class Identity(Base):
     )
     email: Mapped[str] = mapped_column(String(320), nullable=False)
     display_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    # Never serialized: only the hash of a DEMO password is stored.
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(
         String(32), nullable=False, default="citizen", server_default="citizen"
     )

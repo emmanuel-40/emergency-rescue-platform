@@ -69,5 +69,23 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  # One-shot DB-backed tests. Uses a separate profile so a normal identity run
+  # never pulls test tooling into the service image.
+  identity-tests:
+    profiles: ["identity-tests"]
+    build:
+      context: ./services/identity-service
+      dockerfile: Dockerfile.test
+    environment:
+      IDENTITY_SERVICE_NAME: identity-tests
+      IDENTITY_ENVIRONMENT: local-docker-test
+      IDENTITY_LOG_LEVEL: WARNING
+      IDENTITY_DATABASE_URL: postgresql://${POSTGRES_USER:-identity}:${POSTGRES_PASSWORD:-demo_only_do_not_use}@db:5432/${POSTGRES_DB:-identity}
+      IDENTITY_RUN_INTEGRATION: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["python", "-m", "pytest", "tests/integration"]
+
 volumes:
   identity_db_data:
