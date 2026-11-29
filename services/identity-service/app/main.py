@@ -13,6 +13,7 @@ from app.api.health import router as health_router
 from app.core.config import Settings, get_settings
 from app.core.logging import CORRELATION_ID, configure_logging
 from app.core.tracing import attach_correlation_id, setup_tracing
+from app.db.session import build_engine, build_sessionmaker
 
 settings: Settings = get_settings()
 configure_logging(settings.log_level)
@@ -24,8 +25,14 @@ MAX_CORRELATION_ID_LENGTH = 64
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """No long-lived clients yet; SimpleSpanProcessor needs no shutdown."""
-    yield
+    """Open the DB engine for the process lifetime; Alembic owns the schema."""
+    engine = build_engine(settings)
+    app.state.engine = engine
+    app.state.sessionmaker = build_sessionmaker(engine)
+    try:
+        yield
+    finally:
+        await engine.dispose()
 
 
 def create_app() -> FastAPI:

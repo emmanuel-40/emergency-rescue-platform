@@ -17,6 +17,9 @@ dependencies = [
     "redis>=5,<7",
     # Async AMQP client: readiness now, publisher/consumer in the outbox step.
     "aio-pika>=9,<10",
+    # SQLAlchemy 2 async ORM (the asyncio extra installs greenlet) and Alembic.
+    "sqlalchemy[asyncio]>=2,<3",
+    "alembic>=1.13,<2",
     # Vendor-neutral tracing. Console export locally; OTLP collector later.
     "opentelemetry-api>=1.28,<2",
     "opentelemetry-sdk>=1.28,<2",

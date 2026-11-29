@@ -10,6 +10,10 @@ COPY pyproject.toml ./
 COPY app ./app
 RUN pip install --no-cache-dir .
 
+# Alembic reads these at runtime; they are not part of the installed wheel.
+COPY alembic.ini ./
+COPY migrations ./migrations
+
 EXPOSE 8001
 
 CMD ["python", "-m", "app"]
