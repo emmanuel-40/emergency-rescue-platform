@@ -43,3 +43,34 @@ jobs:
 
       - name: pytest
         run: python -m pytest
+
+  registry-service:
+    name: Registry service (Ruff, mypy, pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/registry-service
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/registry-service/pyproject.toml
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Ruff (lint)
+        run: python -m ruff check .
+
+      - name: mypy (types)
+        run: python -m mypy app tests
+
+      - name: pytest
+        run: python -m pytest

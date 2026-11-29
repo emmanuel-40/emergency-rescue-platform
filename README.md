@@ -135,3 +135,17 @@ docker compose --profile outbox up -d identity-outbox
 docker compose logs -f identity-outbox
 ```
 
+## Registry and onboarding (step 10)
+
+Registry is a separate service with its own database and `registry` Postgres
+role. Its consumer binds a durable queue to `identity.events`, projects
+`identity.registered` into `residents` with an idempotent upsert, and exposes
+the result at `GET /v1/residents` on loopback port 8002. It never reads
+identity's tables or imports identity's code. See ADR-0010 and ADR-0011.
+
+```powershell
+docker compose --profile registry up -d registry
+docker compose --profile registry-consumer up -d registry-consumer
+docker compose --profile registry-tests run --rm registry-tests
+```
+

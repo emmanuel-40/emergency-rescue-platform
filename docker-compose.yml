@@ -9,11 +9,14 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-identity}
       POSTGRES_USER: ${POSTGRES_USER:-identity}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-demo_only_do_not_use}
+      REGISTRY_PASSWORD: ${REGISTRY_PASSWORD:-demo_only_do_not_use}
     # No host port: other containers reach this by the name `db`. Host
     # inspection uses `docker compose exec db psql ...`, which needs no
     # published port and avoids colliding with local Postgres installs.
     volumes:
       - identity_db_data:/var/lib/postgresql/data
+      # Runs only on an empty data directory; creates registry's own role/db.
+      - ./docker/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-identity} -d ${POSTGRES_DB:-identity}"]
       interval: 5s
@@ -104,6 +107,62 @@ services:
       IDENTITY_RABBITMQ_URL: amqp://${RABBITMQ_USER:-demo}:${RABBITMQ_PASSWORD:-demo_only_do_not_use}@rabbitmq:5672/
       IDENTITY_RUN_INTEGRATION: "1"
       IDENTITY_JWT_SECRET: ${IDENTITY_JWT_SECRET:-demo_only_jwt_secret_change_me_12345}
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    command: ["python", "-m", "pytest", "tests/integration"]
+
+  # Registry owns its own database and role; it never reads identity's data.
+  registry:
+    profiles: ["registry"]
+    build: ./services/registry-service
+    environment:
+      REGISTRY_SERVICE_NAME: registry
+      REGISTRY_ENVIRONMENT: local-docker
+      REGISTRY_LOG_LEVEL: INFO
+      REGISTRY_HOST: 0.0.0.0
+      REGISTRY_PORT: 8002
+      REGISTRY_DATABASE_URL: postgresql://registry:${REGISTRY_PASSWORD:-demo_only_do_not_use}@db:5432/registry
+      REGISTRY_RABBITMQ_URL: amqp://${RABBITMQ_USER:-demo}:${RABBITMQ_PASSWORD:-demo_only_do_not_use}@rabbitmq:5672/
+    ports:
+      - "127.0.0.1:${REGISTRY_HOST_PORT:-8002}:8002"
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  # Separate profile: the broker consumer can run without the HTTP process.
+  registry-consumer:
+    profiles: ["registry-consumer"]
+    build: ./services/registry-service
+    environment:
+      REGISTRY_SERVICE_NAME: registry-consumer
+      REGISTRY_ENVIRONMENT: local-docker
+      REGISTRY_LOG_LEVEL: INFO
+      REGISTRY_DATABASE_URL: postgresql://registry:${REGISTRY_PASSWORD:-demo_only_do_not_use}@db:5432/registry
+      REGISTRY_RABBITMQ_URL: amqp://${RABBITMQ_USER:-demo}:${RABBITMQ_PASSWORD:-demo_only_do_not_use}@rabbitmq:5672/
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    command: ["python", "-m", "app.consumer.worker"]
+
+  registry-tests:
+    profiles: ["registry-tests"]
+    build:
+      context: ./services/registry-service
+      dockerfile: Dockerfile.test
+    environment:
+      REGISTRY_SERVICE_NAME: registry-tests
+      REGISTRY_ENVIRONMENT: local-docker-test
+      REGISTRY_LOG_LEVEL: WARNING
+      REGISTRY_DATABASE_URL: postgresql://registry:${REGISTRY_PASSWORD:-demo_only_do_not_use}@db:5432/registry
+      REGISTRY_RABBITMQ_URL: amqp://${RABBITMQ_USER:-demo}:${RABBITMQ_PASSWORD:-demo_only_do_not_use}@rabbitmq:5672/
+      REGISTRY_RUN_INTEGRATION: "1"
     depends_on:
       db:
         condition: service_healthy
