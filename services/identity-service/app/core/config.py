@@ -34,6 +34,15 @@ class Settings(BaseSettings):
     # Every outbound probe has a bound so a hung dependency cannot hang readiness.
     readiness_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
 
+    # DEMO-only signing key. Any real deployment must override this; the
+    # default exists so the local Compose stack needs no secrets on disk.
+    jwt_secret: str = Field(
+        default="demo_only_jwt_secret_change_me_12345", min_length=32
+    )
+    jwt_issuer: str = "identity-demo"
+    jwt_audience: str = "emergency-rescue-demo"
+    access_token_ttl_seconds: int = Field(default=900, ge=30, le=86400)
+
 
 @lru_cache
 def get_settings() -> Settings:

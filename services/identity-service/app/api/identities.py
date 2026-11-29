@@ -1,4 +1,4 @@
-"""Identity registration endpoint."""
+"""Identity registration and current-identity endpoints."""
 
 from __future__ import annotations
 
@@ -8,7 +8,8 @@ from fastapi import APIRouter, Depends, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_session
+from app.api.deps import get_current_identity, get_session
+from app.db.models import Identity
 from app.schemas.identity import IdentityCreate, IdentityRead
 from app.services.identities import EmailAlreadyActiveError, create_identity
 
@@ -28,4 +29,12 @@ async def register(
             status_code=status.HTTP_409_CONFLICT,
             content={"detail": "email already used by an active identity"},
         )
+    return IdentityRead.model_validate(identity)
+
+
+@router.get("/me", response_model=IdentityRead)
+async def read_me(
+    identity: Annotated[Identity, Depends(get_current_identity)],
+) -> IdentityRead:
+    """Return the identity behind a valid bearer token."""
     return IdentityRead.model_validate(identity)

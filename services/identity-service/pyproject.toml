@@ -23,6 +23,8 @@ dependencies = [
     # Argon2id password hashing and Pydantic's EmailStr validation.
     "argon2-cffi>=23,<26",
     "email-validator>=2,<3",
+    # Signed, short-lived access tokens; HS256 needs no extra infrastructure.
+    "PyJWT>=2.8,<3",
     # Vendor-neutral tracing. Console export locally; OTLP collector later.
     "opentelemetry-api>=1.28,<2",
     "opentelemetry-sdk>=1.28,<2",
