@@ -43,6 +43,13 @@ class Settings(BaseSettings):
     jwt_audience: str = "emergency-rescue-demo"
     access_token_ttl_seconds: int = Field(default=900, ge=30, le=86400)
 
+    # Outbox worker: bounded batches and capped exponential backoff keep a
+    # broker outage from turning into a hot loop or an unbounded retry storm.
+    outbox_poll_interval_seconds: float = Field(default=2.0, gt=0, le=60)
+    outbox_batch_size: int = Field(default=20, ge=1, le=500)
+    outbox_retry_base_seconds: float = Field(default=1.0, gt=0)
+    outbox_retry_max_seconds: float = Field(default=60.0, gt=0)
+
 
 @lru_cache
 def get_settings() -> Settings:

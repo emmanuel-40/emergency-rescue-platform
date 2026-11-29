@@ -71,8 +71,26 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  # One-shot DB-backed tests. Uses a separate profile so a normal identity run
-  # never pulls test tooling into the service image.
+  # Outbox relay runs separately so the HTTP service never needs the broker.
+  # No host ports: logs are read with `docker compose logs identity-outbox`.
+  identity-outbox:
+    profiles: ["outbox"]
+    build: ./services/identity-service
+    environment:
+      IDENTITY_SERVICE_NAME: identity-outbox
+      IDENTITY_ENVIRONMENT: local-docker
+      IDENTITY_LOG_LEVEL: INFO
+      IDENTITY_DATABASE_URL: postgresql://${POSTGRES_USER:-identity}:${POSTGRES_PASSWORD:-demo_only_do_not_use}@db:5432/${POSTGRES_DB:-identity}
+      IDENTITY_RABBITMQ_URL: amqp://${RABBITMQ_USER:-demo}:${RABBITMQ_PASSWORD:-demo_only_do_not_use}@rabbitmq:5672/
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    command: ["python", "-m", "app.outbox.worker"]
+
+  # One-shot DB- and broker-backed tests. Uses a separate profile so a normal
+  # identity run never pulls test tooling into the service image.
   identity-tests:
     profiles: ["identity-tests"]
     build:
@@ -83,10 +101,13 @@ services:
       IDENTITY_ENVIRONMENT: local-docker-test
       IDENTITY_LOG_LEVEL: WARNING
       IDENTITY_DATABASE_URL: postgresql://${POSTGRES_USER:-identity}:${POSTGRES_PASSWORD:-demo_only_do_not_use}@db:5432/${POSTGRES_DB:-identity}
+      IDENTITY_RABBITMQ_URL: amqp://${RABBITMQ_USER:-demo}:${RABBITMQ_PASSWORD:-demo_only_do_not_use}@rabbitmq:5672/
       IDENTITY_RUN_INTEGRATION: "1"
       IDENTITY_JWT_SECRET: ${IDENTITY_JWT_SECRET:-demo_only_jwt_secret_change_me_12345}
     depends_on:
       db:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     command: ["python", "-m", "pytest", "tests/integration"]
 

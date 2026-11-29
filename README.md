@@ -121,3 +121,17 @@ unpublished. See ADR-0008.
 docker compose exec identity alembic upgrade head
 docker compose exec db psql -U identity -d identity -c "SELECT event_type, payload FROM outbox_events;"
 ```
+
+## Outbox publisher (step 9)
+
+The `outbox` profile runs a separate worker that claims pending rows with
+`FOR UPDATE SKIP LOCKED`, publishes them to the durable topic exchange
+`identity.events` with broker confirms, and marks them published. Failures get
+capped exponential backoff; delivery is at-least-once, so consumers must
+deduplicate on `event_id`. See ADR-0009.
+
+```powershell
+docker compose --profile outbox up -d identity-outbox
+docker compose logs -f identity-outbox
+```
+
