@@ -27,3 +27,17 @@ flowchart LR
   P[Emergency Response Platform] --> M[Mailpit: dev email]
   P --> T[OpenStreetMap: map tiles]
 ```
+
+## Service boundaries (DEMO)
+```mermaid
+flowchart LR
+  I[Identity service] -->|writes identity.registered| IB[(identity DB: outbox)]
+  IB --> OP[Identity outbox worker]
+  OP -->|topic exchange identity.events| MQ[(RabbitMQ)]
+  MQ -->|registry.identity-events| RC[Registry consumer]
+  RC -->|upsert projection| RB[(registry DB: residents)]
+  RB --> RA[Registry API: /v1/residents]
+```
+Identity and registry have separate databases and roles. No service imports
+another service's code or reads another service's tables. See ADR-0010 and
+ADR-0011.

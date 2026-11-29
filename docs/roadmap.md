@@ -12,6 +12,9 @@ Outbox and events
   - [x] Outbox table and transactional event insertion — ADR-0008
   - [x] RabbitMQ publisher worker with retries and backoff — ADR-0009
 Registry and onboarding
+  - [x] Registry service boundary with its own DB role — ADR-0010
+  - [x] Idempotent identity.registered projection — ADR-0011
+  - [ ] Onboarding status transitions owners/organizations
 Incident
 Location/PostGIS
 Dispatch
