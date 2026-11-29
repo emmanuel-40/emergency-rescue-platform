@@ -67,3 +67,18 @@ before pushing so CI never surprises you.
 FastAPI emits a server span per request, and our middleware adds the same
 `X-Correlation-ID` as the JSON logs to it. Locally spans are printed to
 stdout; a collector is not needed. See ADR-0004.
+
+## Identity database (step 5)
+
+Identity owns the `identity` database and its tables; no other service imports
+`app.db`. The schema is managed by Alembic, never by `create_all`:
+
+```powershell
+docker compose --profile identity up -d
+docker compose exec identity alembic upgrade head
+docker compose exec db psql -U identity -d identity -c "\dt"
+```
+
+The `identities` table has a role check constraint and a partial unique index
+so only one **active** identity can use an email. Seed data is DEMO-only.
+See ADR-0005.
