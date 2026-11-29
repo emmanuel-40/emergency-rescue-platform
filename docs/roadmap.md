@@ -10,7 +10,7 @@ Identity
   - [x] Login and short-lived access tokens — ADR-0007
 Outbox and events
   - [x] Outbox table and transactional event insertion — ADR-0008
-  - [ ] RabbitMQ publisher worker with retries and backoff
+  - [x] RabbitMQ publisher worker with retries and backoff — ADR-0009
 Registry and onboarding
 Incident
 Location/PostGIS
