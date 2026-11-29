@@ -108,3 +108,16 @@ and must be overridden outside the local demo. See ADR-0007.
 ```powershell
 docker compose --profile identity-tests run --rm identity-tests
 ```
+
+## Outbox (step 8)
+
+Registration writes an `identity.registered` row into `outbox_events` in the
+**same transaction** as the identity, so a failed signup cannot leave a stray
+event. The payload carries only an id and role — never an email, password or
+hash. A publisher worker is added in the next step; until then events stay
+unpublished. See ADR-0008.
+
+```powershell
+docker compose exec identity alembic upgrade head
+docker compose exec db psql -U identity -d identity -c "SELECT event_type, payload FROM outbox_events;"
+```
