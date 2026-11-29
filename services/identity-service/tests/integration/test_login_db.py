@@ -7,11 +7,11 @@ import uuid
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 
 from app.core.config import get_settings
 from app.core.tokens import create_access_token
-from app.db.models import Identity
+from app.db.models import Identity, OutboxEvent
 from app.db.session import build_engine, build_sessionmaker
 from app.main import app
 
@@ -75,6 +75,13 @@ def test_login_issues_usable_token() -> None:
         engine = build_engine(get_settings())
         factory = build_sessionmaker(engine)
         async with factory() as session:
+            await session.execute(
+                delete(OutboxEvent).where(
+                    OutboxEvent.aggregate_id.in_(
+                        select(Identity.id).where(Identity.email == email)
+                    )
+                )
+            )
             await session.execute(delete(Identity).where(Identity.email == email))
             await session.commit()
         await engine.dispose()

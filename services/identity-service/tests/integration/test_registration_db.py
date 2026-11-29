@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
 
 from app.core.config import get_settings
-from app.db.models import Identity
+from app.db.models import Identity, OutboxEvent
 from app.db.session import build_engine, build_sessionmaker
 from app.main import app
 
@@ -47,6 +47,13 @@ def test_registration_persists_and_conflicts() -> None:
             assert len(rows) == 1
             assert rows[0].password_hash.startswith("$argon2id$")
             assert rows[0].password_hash != payload["password"]
+            await session.execute(
+                delete(OutboxEvent).where(
+                    OutboxEvent.aggregate_id.in_(
+                        select(Identity.id).where(Identity.email == email)
+                    )
+                )
+            )
             await session.execute(delete(Identity).where(Identity.email == email))
             await session.commit()
         await engine.dispose()

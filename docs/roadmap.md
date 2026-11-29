@@ -9,6 +9,8 @@ Identity
   - [x] Registration endpoint and Argon2id password hashing — ADR-0006
   - [x] Login and short-lived access tokens — ADR-0007
 Outbox and events
+  - [x] Outbox table and transactional event insertion — ADR-0008
+  - [ ] RabbitMQ publisher worker with retries and backoff
 Registry and onboarding
 Incident
 Location/PostGIS
