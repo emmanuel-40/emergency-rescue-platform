@@ -17,3 +17,5 @@ class ResidentRead(BaseModel):
     role: str
     onboarding_status: str
     observed_at: datetime
+    organization_id: uuid.UUID | None = None
+    onboarding_decided_at: datetime | None = None

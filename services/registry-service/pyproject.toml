@@ -9,6 +9,7 @@ dependencies = [
     "uvicorn[standard]>=0.30,<1",
     "asyncpg>=0.29,<1",
     "aio-pika>=9,<10",
+    "pyjwt>=2,<3",
     "sqlalchemy[asyncio]>=2,<3",
     "alembic>=1.13,<2",
     "opentelemetry-api>=1.28,<2",

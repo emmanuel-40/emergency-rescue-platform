@@ -126,6 +126,9 @@ services:
       REGISTRY_PORT: 8002
       REGISTRY_DATABASE_URL: postgresql://registry:${REGISTRY_PASSWORD:-demo_only_do_not_use}@db:5432/registry
       REGISTRY_RABBITMQ_URL: amqp://${RABBITMQ_USER:-demo}:${RABBITMQ_PASSWORD:-demo_only_do_not_use}@rabbitmq:5672/
+      REGISTRY_JWT_SECRET: ${REGISTRY_JWT_SECRET:-demo_only_jwt_secret_change_me_12345}
+      REGISTRY_JWT_ISSUER: ${REGISTRY_JWT_ISSUER:-identity-demo}
+      REGISTRY_JWT_AUDIENCE: ${REGISTRY_JWT_AUDIENCE:-emergency-rescue-demo}
     ports:
       - "127.0.0.1:${REGISTRY_HOST_PORT:-8002}:8002"
     depends_on:
@@ -163,6 +166,9 @@ services:
       REGISTRY_DATABASE_URL: postgresql://registry:${REGISTRY_PASSWORD:-demo_only_do_not_use}@db:5432/registry
       REGISTRY_RABBITMQ_URL: amqp://${RABBITMQ_USER:-demo}:${RABBITMQ_PASSWORD:-demo_only_do_not_use}@rabbitmq:5672/
       REGISTRY_RUN_INTEGRATION: "1"
+      REGISTRY_JWT_SECRET: ${REGISTRY_JWT_SECRET:-demo_only_jwt_secret_change_me_12345}
+      REGISTRY_JWT_ISSUER: ${REGISTRY_JWT_ISSUER:-identity-demo}
+      REGISTRY_JWT_AUDIENCE: ${REGISTRY_JWT_AUDIENCE:-emergency-rescue-demo}
     depends_on:
       db:
         condition: service_healthy

@@ -14,7 +14,8 @@ Outbox and events
 Registry and onboarding
   - [x] Registry service boundary with its own DB role — ADR-0010
   - [x] Idempotent identity.registered projection — ADR-0011
-  - [ ] Onboarding status transitions owners/organizations
+  - [x] Owner-driven onboarding transitions with audit trail — ADR-0012
+  - [ ] Organization invitations and manager roles
 Incident
 Location/PostGIS
 Dispatch

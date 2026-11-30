@@ -149,3 +149,18 @@ docker compose --profile registry-consumer up -d registry-consumer
 docker compose --profile registry-tests run --rm registry-tests
 ```
 
+## Owner-driven onboarding (step 11)
+
+A projected resident can create one DEMO organization with
+`POST /v1/organizations` using their identity Bearer token. That owner can move
+a pending resident to `onboarded` or `rejected` with
+`POST /v1/residents/{identity_id}/onboarding`. Registry verifies the token
+locally (no runtime call to identity), locks the resident row, and writes an
+audit row in the same transaction. The signing key is DEMO-only and shared via
+`REGISTRY_JWT_SECRET`; see ADR-0012.
+
+```powershell
+docker compose --profile registry up -d registry
+docker compose --profile registry-tests run --rm registry-tests
+```
+
