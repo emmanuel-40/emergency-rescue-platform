@@ -29,6 +29,14 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://registry:demo@localhost:5432/registry"
     rabbitmq_url: str = "amqp://demo:demo@localhost:5672/"
 
+    # The same DEMO-only signing inputs as identity. This is a wire contract,
+    # not a shared code dependency; RS256 can replace it later with no callers.
+    jwt_secret: str = Field(
+        default="demo_only_jwt_secret_change_me_12345", min_length=32
+    )
+    jwt_issuer: str = "identity-demo"
+    jwt_audience: str = "emergency-rescue-demo"
+
     readiness_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
     consumer_retry_delay_seconds: float = Field(default=2.0, gt=0, le=60)
 

@@ -9,7 +9,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 
+from app.api.decisions import router as decisions_router
 from app.api.health import router as health_router
+from app.api.organizations import router as organizations_router
 from app.api.residents import router as residents_router
 from app.core.config import Settings, get_settings
 from app.core.logging import CORRELATION_ID, configure_logging
@@ -80,6 +82,8 @@ def create_app() -> FastAPI:
 
     application.include_router(health_router)
     application.include_router(residents_router)
+    application.include_router(organizations_router)
+    application.include_router(decisions_router)
     return application
 
 

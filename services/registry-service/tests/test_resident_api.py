@@ -32,4 +32,8 @@ def test_read_model_exposes_no_credentials() -> None:
         "role",
         "onboarding_status",
         "observed_at",
+        "organization_id",
+        "onboarding_decided_at",
     }
+    assert payload["organization_id"] is None
+    assert payload["onboarding_decided_at"] is None

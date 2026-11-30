@@ -37,7 +37,12 @@ flowchart LR
   MQ -->|registry.identity-events| RC[Registry consumer]
   RC -->|upsert projection| RB[(registry DB: residents)]
   RB --> RA[Registry API: /v1/residents]
+  RA --> OG[Owner creates organization]
+  OG --> OGD[(registry DB: organizations)]
+  OGD --> OD[Owner decision: JWT verified locally + audit row]
+  OD --> RB
 ```
 Identity and registry have separate databases and roles. No service imports
-another service's code or reads another service's tables. See ADR-0010 and
-ADR-0011.
+another service's code or reads another service's tables. Onboarding decisions
+verify identity-issued tokens locally, without a runtime call to identity. See
+ADR-0010, ADR-0011 and ADR-0012.
