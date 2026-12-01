@@ -39,10 +39,15 @@ flowchart LR
   RB --> RA[Registry API: /v1/residents]
   RA --> OG[Owner creates organization]
   OG --> OGD[(registry DB: organizations)]
-  OGD --> OD[Owner decision: JWT verified locally + audit row]
+  OGD --> OD[Owner or manager decision: JWT verified locally + audit row]
   OD --> RB
+  OGD --> MEM[(registry DB: members + invitations)]
+  MEM --> OD
+  MEM --> INV[Owner invites; invitee accepts with own token]
+  INV --> MEM
 ```
 Identity and registry have separate databases and roles. No service imports
 another service's code or reads another service's tables. Onboarding decisions
-verify identity-issued tokens locally, without a runtime call to identity. See
-ADR-0010, ADR-0011 and ADR-0012.
+verify identity-issued tokens locally, without a runtime call to identity.
+Roles are organization-scoped registry rows, not JWT claims. See ADR-0010,
+ADR-0011, ADR-0012 and ADR-0013.

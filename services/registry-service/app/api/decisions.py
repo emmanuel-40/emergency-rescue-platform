@@ -12,6 +12,7 @@ from app.schemas.decision import DecisionCreate
 from app.schemas.resident import ResidentRead
 from app.services.onboarding import (
     InvalidTransition,
+    NotOrganizationMember,
     NotOrganizationOwner,
     UnknownOrganization,
     UnknownResident,
@@ -42,9 +43,10 @@ async def decide_onboarding(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="unknown organization"
         ) from exc
-    except NotOrganizationOwner as exc:
+    except (NotOrganizationOwner, NotOrganizationMember) as exc:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="not the organization owner"
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="not an owner or manager of this organization",
         ) from exc
     except UnknownResident as exc:
         raise HTTPException(

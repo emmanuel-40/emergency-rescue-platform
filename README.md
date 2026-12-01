@@ -164,3 +164,19 @@ docker compose --profile registry up -d registry
 docker compose --profile registry-tests run --rm registry-tests
 ```
 
+## Invitations and managers (step 12)
+
+An owner can invite another projected resident with
+`POST /v1/organizations/{organization_id}/invitations`. The invitee must accept
+with its own Bearer token at `POST /v1/invitations/{invitation_id}/accept`; that
+creates an organization-scoped `manager` membership. Owners and managers can
+list invitations/members, and managers can make onboarding decisions. Only the
+owner can revoke a pending invitation. Roles live in registry, not in the JWT;
+see ADR-0013.
+
+```powershell
+docker compose exec registry alembic upgrade head
+docker compose --profile registry up -d registry
+docker compose --profile registry-tests run --rm registry-tests
+```
+
