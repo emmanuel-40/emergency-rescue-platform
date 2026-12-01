@@ -10,6 +10,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-identity}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-demo_only_do_not_use}
       REGISTRY_PASSWORD: ${REGISTRY_PASSWORD:-demo_only_do_not_use}
+      INCIDENT_PASSWORD: ${INCIDENT_PASSWORD:-demo_only_do_not_use}
     # No host port: other containers reach this by the name `db`. Host
     # inspection uses `docker compose exec db psql ...`, which needs no
     # published port and avoids colliding with local Postgres installs.
@@ -173,6 +174,40 @@ services:
       db:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+    command: ["python", "-m", "pytest", "tests/integration"]
+
+  # Third bounded context: incident owns its own database and DB role.
+  incident:
+    profiles: ["incident"]
+    build: ./services/incident-service
+    environment:
+      INCIDENT_SERVICE_NAME: incident
+      INCIDENT_ENVIRONMENT: local-docker
+      INCIDENT_LOG_LEVEL: INFO
+      INCIDENT_HOST: 0.0.0.0
+      INCIDENT_PORT: 8003
+      INCIDENT_DATABASE_URL: postgresql://incident:${INCIDENT_PASSWORD:-demo_only_do_not_use}@db:5432/incident
+      INCIDENT_READINESS_TIMEOUT_SECONDS: 2.0
+    ports:
+      - "127.0.0.1:${INCIDENT_HOST_PORT:-8003}:8003"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  incident-tests:
+    profiles: ["incident-tests"]
+    build:
+      context: ./services/incident-service
+      dockerfile: Dockerfile.test
+    environment:
+      INCIDENT_SERVICE_NAME: incident-tests
+      INCIDENT_ENVIRONMENT: local-docker-test
+      INCIDENT_LOG_LEVEL: WARNING
+      INCIDENT_DATABASE_URL: postgresql://incident:${INCIDENT_PASSWORD:-demo_only_do_not_use}@db:5432/incident
+      INCIDENT_RUN_INTEGRATION: "1"
+    depends_on:
+      db:
         condition: service_healthy
     command: ["python", "-m", "pytest", "tests/integration"]
 

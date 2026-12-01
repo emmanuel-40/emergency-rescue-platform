@@ -180,3 +180,22 @@ docker compose --profile registry up -d registry
 docker compose --profile registry-tests run --rm registry-tests
 ```
 
+## Incident service boundary (step 13)
+
+Incident is a third bounded context with its own `incident` Postgres role and
+database. At this step it exposes only `/health/live` and `/health/ready` on
+loopback port 8003; no incident API, token checks or broker consumer exists
+yet. Migration `0001` creates a baseline `incidents` table, and readiness probes
+only Postgres because no other dependency is used. See ADR-0014.
+
+```powershell
+# Fresh volumes run docker/init/02-incident.sh automatically. For an existing
+# DEMO volume, bootstrap the role and database explicitly once:
+docker compose exec -e INCIDENT_PASSWORD=demo_only_do_not_use db /bin/sh /docker-entrypoint-initdb.d/02-incident.sh
+docker compose --profile incident up -d incident
+docker compose exec incident alembic upgrade head
+docker compose --profile incident-tests run --rm incident-tests
+Invoke-WebRequest http://localhost:8003/health/live
+Invoke-WebRequest http://localhost:8003/health/ready
+```
+

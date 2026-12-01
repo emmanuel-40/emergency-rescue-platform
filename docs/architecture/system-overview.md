@@ -45,9 +45,11 @@ flowchart LR
   MEM --> OD
   MEM --> INV[Owner invites; invitee accepts with own token]
   INV --> MEM
+  INC[Incident service: health only] -->|owns| IDB[(incident DB: incidents)]
 ```
-Identity and registry have separate databases and roles. No service imports
-another service's code or reads another service's tables. Onboarding decisions
-verify identity-issued tokens locally, without a runtime call to identity.
-Roles are organization-scoped registry rows, not JWT claims. See ADR-0010,
-ADR-0011, ADR-0012 and ADR-0013.
+Identity, registry and incident have separate databases and roles. No service
+imports another service's code or reads another service's tables. Onboarding
+decisions verify identity-issued tokens locally, without a runtime call to
+identity. Roles are organization-scoped registry rows, not JWT claims. Incident
+currently owns only a baseline `incidents` table; no intake API exists yet. See
+ADR-0010, ADR-0011, ADR-0012, ADR-0013 and ADR-0014.

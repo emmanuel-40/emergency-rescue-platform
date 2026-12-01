@@ -17,6 +17,7 @@ Registry and onboarding
   - [x] Owner-driven onboarding transitions with audit trail — ADR-0012
   - [x] Organization invitations and manager roles — ADR-0013
 Incident
+  - [x] Incident service boundary with its own DB role — ADR-0014
 Location/PostGIS
 Dispatch
 Realtime
