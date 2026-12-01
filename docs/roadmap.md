@@ -18,6 +18,7 @@ Registry and onboarding
   - [x] Organization invitations and manager roles — ADR-0013
 Incident
   - [x] Incident service boundary with its own DB role — ADR-0014
+  - [x] Authenticated, actor-scoped incident intake — ADR-0015
 Location/PostGIS
 Dispatch
 Realtime

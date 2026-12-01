@@ -27,6 +27,15 @@ class Settings(BaseSettings):
     port: int = Field(default=8003, ge=1, le=65535)
 
     database_url: str = "postgresql://incident:demo@localhost:5432/incident"
+
+    # Same DEMO-only signing inputs as identity, treated as a wire contract.
+    # No runtime call to identity; see ADR-0015.
+    jwt_secret: str = Field(
+        default="demo_only_jwt_secret_change_me_12345", min_length=32
+    )
+    jwt_issuer: str = "identity-demo"
+    jwt_audience: str = "emergency-rescue-demo"
+
     readiness_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
 
 

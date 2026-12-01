@@ -45,11 +45,14 @@ flowchart LR
   MEM --> OD
   MEM --> INV[Owner invites; invitee accepts with own token]
   INV --> MEM
-  INC[Incident service: health only] -->|owns| IDB[(incident DB: incidents)]
+  I -->|issues bearer token| INC
+  INC[Incident API: JWT-verified intake] -->|owns| IDB[(incident DB: incidents)]
+  IDB --> SCOPE[Actor-scoped list by reporter_identity_id]
 ```
 Identity, registry and incident have separate databases and roles. No service
 imports another service's code or reads another service's tables. Onboarding
-decisions verify identity-issued tokens locally, without a runtime call to
-identity. Roles are organization-scoped registry rows, not JWT claims. Incident
-currently owns only a baseline `incidents` table; no intake API exists yet. See
-ADR-0010, ADR-0011, ADR-0012, ADR-0013 and ADR-0014.
+decisions and incident intake both verify identity-issued tokens locally,
+without a runtime call to identity. Roles are organization-scoped registry rows,
+not JWT claims. Incident intake stores an opaque `reporter_identity_id` and
+never queries identity or registry. See ADR-0010, ADR-0011, ADR-0012, ADR-0013,
+ADR-0014 and ADR-0015.
