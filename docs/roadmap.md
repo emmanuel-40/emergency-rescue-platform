@@ -15,7 +15,7 @@ Registry and onboarding
   - [x] Registry service boundary with its own DB role — ADR-0010
   - [x] Idempotent identity.registered projection — ADR-0011
   - [x] Owner-driven onboarding transitions with audit trail — ADR-0012
-  - [ ] Organization invitations and manager roles
+  - [x] Organization invitations and manager roles — ADR-0013
 Incident
 Location/PostGIS
 Dispatch

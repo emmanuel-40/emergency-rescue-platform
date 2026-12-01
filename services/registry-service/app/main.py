@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request, Response
 
 from app.api.decisions import router as decisions_router
 from app.api.health import router as health_router
+from app.api.membership import router as membership_router
 from app.api.organizations import router as organizations_router
 from app.api.residents import router as residents_router
 from app.core.config import Settings, get_settings
@@ -84,6 +85,7 @@ def create_app() -> FastAPI:
     application.include_router(residents_router)
     application.include_router(organizations_router)
     application.include_router(decisions_router)
+    application.include_router(membership_router)
     return application
 
 

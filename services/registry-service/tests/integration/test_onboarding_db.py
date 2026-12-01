@@ -13,7 +13,7 @@ from sqlalchemy import delete, select, update
 
 from app.core.config import Settings
 from app.core.tokens import ALGORITHM
-from app.db.models import OnboardingDecision, Organization, Resident
+from app.db.models import OnboardingDecision, Organization, OrganizationMember, Resident
 from app.db.session import build_engine, build_sessionmaker
 from app.main import app
 
@@ -76,6 +76,17 @@ def _cleanup(ids: list[uuid.UUID], owner_id: uuid.UUID) -> None:
                 await session.execute(
                     delete(OnboardingDecision).where(
                         OnboardingDecision.resident_identity_id.in_(ids)
+                    )
+                )
+                # Since ADR-0013, creating an organization also writes its
+                # owner membership; remove it before the organization row.
+                await session.execute(
+                    delete(OrganizationMember).where(
+                        OrganizationMember.organization_id.in_(
+                            select(Organization.id).where(
+                                Organization.owner_identity_id == owner_id
+                            )
+                        )
                     )
                 )
                 # Circular FKs: decisions -> residents <-> organizations.
