@@ -183,8 +183,8 @@ docker compose --profile registry-tests run --rm registry-tests
 ## Incident service boundary (step 13)
 
 Incident is a third bounded context with its own `incident` Postgres role and
-database. At this step it exposes only `/health/live` and `/health/ready` on
-loopback port 8003; no incident API, token checks or broker consumer exists
+database. At that step it exposed only `/health/live` and `/health/ready` on
+loopback port 8003; no incident API, token checks or broker consumer existed
 yet. Migration `0001` creates a baseline `incidents` table, and readiness probes
 only Postgres because no other dependency is used. See ADR-0014.
 
@@ -197,5 +197,75 @@ docker compose exec incident alembic upgrade head
 docker compose --profile incident-tests run --rm incident-tests
 Invoke-WebRequest http://localhost:8003/health/live
 Invoke-WebRequest http://localhost:8003/health/ready
+```
+
+## Authenticated incident intake (step 14)
+
+Incident now verifies identity's Bearer token locally and exposes
+`POST /v1/incidents` and `GET /v1/incidents` on loopback port 8003. Reports are
+stored with the verified `sub` as opaque `reporter_identity_id`, and the list only
+returns rows for that actor. There is no runtime identity call, registry role
+lookup, location, dispatch or broker publishing in this step. See ADR-0015.
+
+```powershell
+docker compose exec incident alembic upgrade head
+docker compose --profile incident up -d incident
+docker compose --profile incident-tests run --rm incident-tests
+
+# Optional real-token smoke: get real identity tokens, stop identity, then use
+# them against incident. Incident verifies locally, so no peer is needed.
+docker compose --profile identity up -d --wait identity
+$suffix = [guid]::NewGuid().ToString("N").Substring(0, 8)
+function New-DemoToken([string]$email) {
+  $register = @{
+    email = $email
+    display_name = "DEMO Intake Actor"
+    password = "DemoPassword123!"
+  } | ConvertTo-Json -Compress
+  $created = Invoke-WebRequest -Method Post -Uri http://localhost:8001/v1/identities `
+    -ContentType "application/json" -Body $register
+  $login = @{
+    email = $email
+    password = "DemoPassword123!"
+  } | ConvertTo-Json -Compress
+  $response = Invoke-WebRequest -Method Post -Uri http://localhost:8001/v1/auth/login `
+    -ContentType "application/json" -Body $login
+  return [pscustomobject]@{
+    Token = ($response.Content | ConvertFrom-Json).access_token
+    IdentityId = ($created.Content | ConvertFrom-Json).id
+  }
+}
+$alice = New-DemoToken "intake-alice-$suffix@example.com"
+$bob = New-DemoToken "intake-bob-$suffix@example.com"
+docker compose --profile identity stop identity
+docker compose stop redis rabbitmq
+docker compose --profile incident up -d --wait incident
+
+# Write compact JSON to files so curl.exe receives it verbatim.
+$tempDir = "C:\Users\EZE OLIVER\AppData\Local\Temp\opencode"
+function Write-JsonFile([string]$name, [hashtable]$data) {
+  $path = Join-Path $tempDir $name
+  $json = $data | ConvertTo-Json -Compress
+  [System.IO.File]::WriteAllText($path, $json, (New-Object System.Text.UTF8Encoding $false))
+  return $path
+}
+$bodyA = Write-JsonFile "incident-smoke-a.json" @{
+  incident_type = "fire"; description = "DEMO fire report for actor A"
+}
+$bodyB = Write-JsonFile "incident-smoke-b.json" @{
+  incident_type = "medical"; description = "DEMO medical report for actor B"
+}
+curl.exe -sS -X POST http://localhost:8003/v1/incidents `
+  -H "Authorization: Bearer $($alice.Token)" -H "Content-Type: application/json" --data-binary "@$bodyA"
+curl.exe -sS -X POST http://localhost:8003/v1/incidents `
+  -H "Authorization: Bearer $($bob.Token)" -H "Content-Type: application/json" --data-binary "@$bodyB"
+curl.exe -sS -H "Authorization: Bearer $($alice.Token)" http://localhost:8003/v1/incidents
+curl.exe -sS -H "Authorization: Bearer $($bob.Token)" http://localhost:8003/v1/incidents
+
+# DEMO cleanup: remove only the smoke actors' rows.
+docker compose exec db psql -U incident -d incident -c "DELETE FROM incidents;"
+docker compose exec db psql -U identity -d identity -c "DELETE FROM outbox_events WHERE aggregate_id IN ('$($alice.IdentityId)', '$($bob.IdentityId)');"
+docker compose exec db psql -U identity -d identity -c "DELETE FROM identities WHERE id IN ('$($alice.IdentityId)', '$($bob.IdentityId)');"
+Remove-Item $bodyA, $bodyB -Force
 ```
 
