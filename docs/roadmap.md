@@ -20,6 +20,7 @@ Incident
   - [x] Incident service boundary with its own DB role — ADR-0014
   - [x] Authenticated, actor-scoped incident intake — ADR-0015
   - [x] Actor-scoped incident detail read — ADR-0016
+  - [x] Actor-scoped incident cancellation transition — ADR-0017
 Location/PostGIS
 Dispatch
 Realtime

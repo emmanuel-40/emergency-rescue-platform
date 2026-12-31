@@ -74,3 +74,38 @@ async def get_incident(
     if incident is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="incident not found")
     return IncidentRead.model_validate(incident)
+
+
+@router.post("/{incident_id}/cancel", response_model=IncidentRead)
+async def cancel_incident(
+    incident_id: uuid.UUID,
+    actor: Annotated[uuid.UUID, Depends(get_current_actor)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> IncidentRead:
+    """Cancel a reported incident owned by the authenticated actor.
+
+    Missing and not-owned IDs return the same 404 to avoid existence leaks.
+    Only a ``reported`` incident can be cancelled by its reporter; other states
+    return 409 so clients see an explicit transition conflict.
+    """
+    result = await session.execute(
+        select(Incident)
+        .where(
+            Incident.id == incident_id,
+            Incident.reporter_identity_id == actor,
+        )
+        .with_for_update()
+    )
+    incident = result.scalar_one_or_none()
+    if incident is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="incident not found")
+    if incident.status != "reported":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="incident cannot be cancelled from its current status",
+        )
+
+    incident.status = "cancelled"
+    await session.commit()
+    await session.refresh(incident)
+    return IncidentRead.model_validate(incident)

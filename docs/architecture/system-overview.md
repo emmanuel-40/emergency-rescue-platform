@@ -46,14 +46,15 @@ flowchart LR
   MEM --> INV[Owner invites; invitee accepts with own token]
   INV --> MEM
   I -->|issues bearer token| INC
-  INC[Incident API: JWT-verified intake + detail] -->|owns| IDB[(incident DB: incidents)]
-  IDB --> SCOPE[Actor-scoped list/detail by reporter_identity_id]
+  INC[Incident API: JWT-verified intake/detail/cancel] -->|owns| IDB[(incident DB: incidents)]
+  IDB --> SCOPE[Actor-scoped list/detail/cancel by reporter_identity_id]
 ```
 Identity, registry and incident have separate databases and roles. No service
 imports another service's code or reads another service's tables. Onboarding
 decisions and incident intake both verify identity-issued tokens locally,
 without a runtime call to identity. Roles are organization-scoped registry rows,
 not JWT claims. Incident stores an opaque `reporter_identity_id` and never
-queries identity or registry; detail reads return 404 for missing or not-owned
-rows to avoid existence leaks. See ADR-0010, ADR-0011, ADR-0012, ADR-0013,
-ADR-0014, ADR-0015 and ADR-0016.
+queries identity or registry; detail/cancel reads return 404 for missing or
+not-owned rows to avoid existence leaks, and reporter cancellation allows only
+`reported -> cancelled`. See ADR-0010, ADR-0011, ADR-0012, ADR-0013, ADR-0014,
+ADR-0015, ADR-0016 and ADR-0017.
