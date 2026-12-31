@@ -19,6 +19,11 @@ if [ "$(psql --username "$POSTGRES_USER" --dbname postgres -tAc \
     createdb --username "$POSTGRES_USER" --owner incident incident
 fi
 
+# PostGIS backs incident location (geography Point, SRID 4326). This runs as
+# the image superuser only on an empty data directory; migrations need it.
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname incident \
+    -c "CREATE EXTENSION IF NOT EXISTS postgis;"
+
 # Postgres grants CONNECT to PUBLIC by default. Revoke it so a role can only
 # reach its own database, even though table ACLs already block cross-service reads.
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres \

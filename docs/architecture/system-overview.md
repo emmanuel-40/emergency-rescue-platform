@@ -46,7 +46,7 @@ flowchart LR
   MEM --> INV[Owner invites; invitee accepts with own token]
   INV --> MEM
   I -->|issues bearer token| INC
-  INC[Incident API: JWT-verified intake/detail/cancel] -->|owns| IDB[(incident DB: incidents)]
+  INC[Incident API: JWT-verified intake/detail/cancel] -->|owns| IDB[(incident DB: incidents + PostGIS location)]
   IDB --> SCOPE[Actor-scoped list/detail/cancel by reporter_identity_id]
 ```
 Identity, registry and incident have separate databases and roles. No service
@@ -56,5 +56,6 @@ without a runtime call to identity. Roles are organization-scoped registry rows,
 not JWT claims. Incident stores an opaque `reporter_identity_id` and never
 queries identity or registry; detail/cancel reads return 404 for missing or
 not-owned rows to avoid existence leaks, and reporter cancellation allows only
-`reported -> cancelled`. See ADR-0010, ADR-0011, ADR-0012, ADR-0013, ADR-0014,
-ADR-0015, ADR-0016 and ADR-0017.
+`reported -> cancelled`. Intake accepts optional WGS84 coordinates stored as an
+indexed PostGIS `geography(Point, 4326)` for future meter-based dispatch.
+See ADR-0010 through ADR-0018.

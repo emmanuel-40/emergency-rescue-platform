@@ -22,6 +22,7 @@ Incident
   - [x] Actor-scoped incident detail read — ADR-0016
   - [x] Actor-scoped incident cancellation transition — ADR-0017
 Location/PostGIS
+  - [x] PostGIS geography location on incident intake — ADR-0018
 Dispatch
 Realtime
 Frontend (built incrementally alongside 4–8)
