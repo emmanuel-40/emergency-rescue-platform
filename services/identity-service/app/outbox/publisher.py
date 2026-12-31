@@ -10,6 +10,7 @@ is delivered twice, so consumers must deduplicate on ``event_id``.
 from __future__ import annotations
 
 import logging
+import random
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -35,11 +36,13 @@ class PublishResult:
 
 
 def backoff_delay(failed_attempts: int, settings: Settings) -> float:
-    """Exponential delay after a failure, capped so retries stay bounded."""
+    """Capped exponential delay with full jitter to avoid synchronized retries."""
     if failed_attempts < 1:
         return 0.0
-    wait: float = settings.outbox_retry_base_seconds * 2 ** (failed_attempts - 1)
-    return min(wait, settings.outbox_retry_max_seconds)
+    upper: float = settings.outbox_retry_base_seconds * 2 ** (failed_attempts - 1)
+    upper = min(upper, settings.outbox_retry_max_seconds)
+    # Full jitter in [0, upper] keeps retries bounded but de-synchronized.
+    return random.uniform(0.0, upper)
 
 
 async def publish_pending(

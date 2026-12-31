@@ -24,13 +24,16 @@ def demo_settings(**overrides: object) -> Settings:
     return Settings(**values)  # type: ignore[arg-type]
 
 
-def test_backoff_grows_then_caps() -> None:
+def test_backoff_is_capped_and_non_negative() -> None:
     settings = demo_settings()
     assert backoff_delay(0, settings) == 0.0
-    assert backoff_delay(1, settings) == 1.0
-    assert backoff_delay(2, settings) == 2.0
-    assert backoff_delay(3, settings) == 4.0
-    assert backoff_delay(20, settings) == 60.0
+    for attempts in (1, 2, 3, 10, 20):
+        delay = backoff_delay(attempts, settings)
+        upper = min(
+            settings.outbox_retry_base_seconds * 2 ** (attempts - 1),
+            settings.outbox_retry_max_seconds,
+        )
+        assert 0.0 <= delay <= upper
 
 
 def test_message_envelope_has_id_and_no_credentials() -> None:

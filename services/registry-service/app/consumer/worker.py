@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import random
 from typing import Any, cast
 
 import aio_pika
@@ -28,6 +29,15 @@ from app.core.config import Settings, get_settings
 from app.core.logging import CORRELATION_ID, configure_logging
 from app.db.models import Resident
 from app.db.session import build_engine, build_sessionmaker
+
+
+def backoff_delay(failed_attempts: int, settings: Settings) -> float:
+    """Capped exponential delay with full jitter to avoid synchronized retries."""
+    if failed_attempts < 1:
+        return 0.0
+    upper: float = settings.consumer_retry_base_seconds * 2 ** (failed_attempts - 1)
+    upper = min(upper, settings.consumer_retry_max_seconds)
+    return random.uniform(0.0, upper)
 
 # Duplicated constant: the exchange name is a wire contract, not shared code.
 EXCHANGE_NAME = "identity.events"
@@ -123,6 +133,7 @@ async def run(settings: Settings) -> None:
     engine = build_engine(settings)
     factory = build_sessionmaker(engine)
     connection = await aio_pika.connect_robust(settings.rabbitmq_url)
+    transient_failures = 0
     try:
         channel = await connection.channel()
         await channel.set_qos(prefetch_count=1)
@@ -131,8 +142,11 @@ async def run(settings: Settings) -> None:
             async for message in messages:
                 inserted = await handle_message(message, factory)
                 if not inserted:
-                    # Also covers invalid messages; harmless and avoids a hot loop.
-                    await asyncio.sleep(settings.consumer_retry_delay_seconds)
+                    # Also covers invalid/poison messages; jittered backoff avoids a hot loop.
+                    transient_failures += 1
+                    await asyncio.sleep(backoff_delay(transient_failures, settings))
+                else:
+                    transient_failures = 0
     finally:
         await connection.close()
         await engine.dispose()
