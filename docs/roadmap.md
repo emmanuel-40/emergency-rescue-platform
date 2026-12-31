@@ -21,6 +21,7 @@ Incident
   - [x] Authenticated, actor-scoped incident intake — ADR-0015
   - [x] Actor-scoped incident detail read — ADR-0016
   - [x] Actor-scoped incident cancellation transition — ADR-0017
+  - [x] Incident status audit trail (same-tx, actor-scoped) — ADR-0019
 Location/PostGIS
   - [x] PostGIS geography location on incident intake — ADR-0018
 Dispatch

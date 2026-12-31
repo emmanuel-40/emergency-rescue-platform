@@ -12,8 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_actor, get_session
 from app.db.geo import GeographyPoint, Geometry
-from app.db.models import Incident
-from app.schemas.incident import IncidentCreate, IncidentRead
+from app.db.models import Incident, IncidentStatusEvent
+from app.schemas.incident import IncidentCreate, IncidentRead, IncidentStatusEventRead
 
 router = APIRouter(prefix="/v1/incidents", tags=["incidents"])
 
@@ -60,6 +60,14 @@ async def create_incident(
     incident_id = (
         await session.execute(insert(Incident).values(**values).returning(Incident.id))
     ).scalar_one()
+    session.add(
+        IncidentStatusEvent(
+            incident_id=incident_id,
+            actor_identity_id=actor,
+            from_status=None,
+            to_status="reported",
+        )
+    )
     row = (await session.execute(INCIDENT_SELECT.where(Incident.id == incident_id))).one()
     await session.commit()
     return _incident_read(row)
@@ -134,6 +142,43 @@ async def cancel_incident(
         )
 
     incident.status = "cancelled"
+    session.add(
+        IncidentStatusEvent(
+            incident_id=incident.id,
+            actor_identity_id=actor,
+            from_status="reported",
+            to_status="cancelled",
+        )
+    )
     await session.commit()
     await session.refresh(incident)
     return _incident_read(row)
+
+
+@router.get("/{incident_id}/events", response_model=list[IncidentStatusEventRead])
+async def list_incident_events(
+    incident_id: uuid.UUID,
+    actor: Annotated[uuid.UUID, Depends(get_current_actor)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> list[IncidentStatusEventRead]:
+    """Return the status audit trail for an actor-owned incident.
+
+    Missing and not-owned IDs return the same 404 to avoid existence leaks.
+    """
+    incident = (
+        await session.execute(
+            select(Incident.id).where(
+                Incident.id == incident_id,
+                Incident.reporter_identity_id == actor,
+            )
+        )
+    ).scalar_one_or_none()
+    if incident is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="incident not found")
+
+    result = await session.execute(
+        select(IncidentStatusEvent)
+        .where(IncidentStatusEvent.incident_id == incident_id)
+        .order_by(IncidentStatusEvent.created_at.asc(), IncidentStatusEvent.id.asc())
+    )
+    return [IncidentStatusEventRead.model_validate(row) for row in result.scalars().all()]
