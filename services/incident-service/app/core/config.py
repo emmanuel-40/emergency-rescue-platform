@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Annotated
+from uuid import UUID
 
-from pydantic import Field
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -35,6 +37,19 @@ class Settings(BaseSettings):
     )
     jwt_issuer: str = "identity-demo"
     jwt_audience: str = "emergency-rescue-demo"
+
+    # DEMO-only dispatcher allow-list of opaque identity `sub` values.
+    # No role claim in JWT and no runtime identity/registry call (ADR-0020).
+    dispatcher_ids: Annotated[frozenset[UUID], NoDecode] = frozenset()
+
+    @field_validator("dispatcher_ids", mode="before")
+    @classmethod
+    def parse_dispatcher_ids(cls, value: object) -> object:
+        """Accept a comma-separated env value for local Compose/CLI use."""
+        if isinstance(value, str):
+            items = [item.strip() for item in value.split(",") if item.strip()]
+            return frozenset(UUID(item) for item in items)
+        return value
 
     readiness_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
 

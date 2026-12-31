@@ -203,18 +203,18 @@ Invoke-WebRequest http://localhost:8003/health/ready
 
 Incident now verifies identity's Bearer token locally and exposes
 `POST /v1/incidents`, `GET /v1/incidents`, `GET /v1/incidents/{incident_id}`,
-`POST /v1/incidents/{incident_id}/cancel`, and `GET /v1/incidents/{incident_id}/events`
+`POST /v1/incidents/{incident_id}/cancel`, `GET /v1/incidents/{incident_id}/events`,
+plus dispatcher-only `GET /v1/incidents/dispatch/queue` and `POST /v1/incidents/{incident_id}/triage`
 on loopback port 8003. Reports are stored with the verified `sub` as opaque
-`reporter_identity_id`; reads/cancel/events only affect rows for that actor.
-Missing and not-owned ids return the same `404` to avoid leaking existence;
-reporter cancellation allows only `reported -> cancelled` and returns `409` for
-invalid transitions. Status transitions are append-audited in the same DB
-transaction (`incident_status_events`). Intake also accepts optional WGS84
-`latitude`/`longitude` (both or neither) stored as indexed PostGIS
+`reporter_identity_id`; reporter reads/cancel/events are actor-scoped. Dispatcher
+access is a DEMO allow-list (`INCIDENT_DISPATCHER_IDS`, comma-separated `sub`
+UUIDs; no JWT role claim). Missing/not-owned reporter IDs return `404`; invalid
+transitions return `409`; non-dispatchers get `403`. Status transitions are
+append-audited atomically (`incident_status_events`) under row locks. Intake also
+accepts optional WGS84 `latitude`/`longitude` stored as indexed PostGIS
 `geography(Point, 4326)`. On an existing local DEMO volume, enable PostGIS once
-with `docker compose exec db psql -U identity -d incident -c "CREATE EXTENSION IF NOT EXISTS postgis;"`
-(fresh volumes run it automatically from `docker/init/02-incident.sh`).
-See ADR-0015 through ADR-0019.
+with `docker compose exec db psql -U identity -d incident -c "CREATE EXTENSION IF NOT EXISTS postgis;"`.
+See ADR-0015 through ADR-0020.
 
 ```powershell
 docker compose exec incident alembic upgrade head

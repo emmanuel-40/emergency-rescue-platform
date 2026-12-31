@@ -191,6 +191,8 @@ services:
       INCIDENT_JWT_SECRET: ${INCIDENT_JWT_SECRET:-demo_only_jwt_secret_change_me_12345}
       INCIDENT_JWT_ISSUER: ${INCIDENT_JWT_ISSUER:-identity-demo}
       INCIDENT_JWT_AUDIENCE: ${INCIDENT_JWT_AUDIENCE:-emergency-rescue-demo}
+      # DEMO-only comma-separated dispatcher identity ids (opaque JWT subs).
+      INCIDENT_DISPATCHER_IDS: ${INCIDENT_DISPATCHER_IDS:-}
       INCIDENT_READINESS_TIMEOUT_SECONDS: 2.0
     ports:
       - "127.0.0.1:${INCIDENT_HOST_PORT:-8003}:8003"
