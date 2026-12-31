@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -51,3 +51,26 @@ async def list_incidents(
         .offset(offset)
     )
     return [IncidentRead.model_validate(row) for row in result.scalars().all()]
+
+
+@router.get("/{incident_id}", response_model=IncidentRead)
+async def get_incident(
+    incident_id: uuid.UUID,
+    actor: Annotated[uuid.UUID, Depends(get_current_actor)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> IncidentRead:
+    """Return one report only when it belongs to the authenticated actor.
+
+    Missing and not-owned IDs return the same 404 so callers cannot probe for
+    the existence of other actors' reports.
+    """
+    result = await session.execute(
+        select(Incident).where(
+            Incident.id == incident_id,
+            Incident.reporter_identity_id == actor,
+        )
+    )
+    incident = result.scalar_one_or_none()
+    if incident is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="incident not found")
+    return IncidentRead.model_validate(incident)
