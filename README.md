@@ -202,12 +202,14 @@ Invoke-WebRequest http://localhost:8003/health/ready
 ## Authenticated incident intake (step 14)
 
 Incident now verifies identity's Bearer token locally and exposes
-`POST /v1/incidents`, `GET /v1/incidents`, and `GET /v1/incidents/{incident_id}`
-on loopback port 8003. Reports are stored with the verified `sub` as opaque
-`reporter_identity_id`; list/detail reads only return rows for that actor.
-Missing and not-owned detail ids return the same `404` to avoid leaking
-existence. There is no runtime identity call, registry role lookup, location,
-dispatch or broker publishing in this step. See ADR-0015 and ADR-0016.
+`POST /v1/incidents`, `GET /v1/incidents`, `GET /v1/incidents/{incident_id}`,
+and `POST /v1/incidents/{incident_id}/cancel` on loopback port 8003. Reports are
+stored with the verified `sub` as opaque `reporter_identity_id`; list/detail
+reads and cancellation only affect rows for that actor. Missing and not-owned
+ids return the same `404` to avoid leaking existence; reporter cancellation
+allows only `reported -> cancelled` and returns `409` for invalid transitions.
+There is no runtime identity call, registry role lookup, location, dispatch or
+broker publishing in this step. See ADR-0015, ADR-0016 and ADR-0017.
 
 ```powershell
 docker compose exec incident alembic upgrade head
@@ -264,12 +266,14 @@ curl.exe -sS -X POST http://localhost:8003/v1/incidents `
 curl.exe -sS -H "Authorization: Bearer $($alice.Token)" http://localhost:8003/v1/incidents
 curl.exe -sS -H "Authorization: Bearer $($bob.Token)" http://localhost:8003/v1/incidents
 
-# Optional detail check (same DEMO session): actor A can read own id, actor B
-# gets 404 for the same id (no existence leak).
+# Optional detail/cancel check (same DEMO session): actor A can read/cancel own
+# id, actor B gets 404 for the same id (no existence leak), repeat cancel = 409.
 $aliceList = (curl.exe -sS -H "Authorization: Bearer $($alice.Token)" http://localhost:8003/v1/incidents | ConvertFrom-Json)
 $incidentId = $aliceList[0].id
 curl.exe -i -sS -H "Authorization: Bearer $($alice.Token)" "http://localhost:8003/v1/incidents/$incidentId"
 curl.exe -i -sS -H "Authorization: Bearer $($bob.Token)" "http://localhost:8003/v1/incidents/$incidentId"
+curl.exe -i -sS -X POST -H "Authorization: Bearer $($alice.Token)" "http://localhost:8003/v1/incidents/$incidentId/cancel"
+curl.exe -i -sS -X POST -H "Authorization: Bearer $($alice.Token)" "http://localhost:8003/v1/incidents/$incidentId/cancel"
 
 # DEMO cleanup: remove only the smoke actors' rows.
 docker compose exec db psql -U incident -d incident -c "DELETE FROM incidents;"
