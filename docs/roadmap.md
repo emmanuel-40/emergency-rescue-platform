@@ -19,6 +19,7 @@ Registry and onboarding
 Incident
   - [x] Incident service boundary with its own DB role — ADR-0014
   - [x] Authenticated, actor-scoped incident intake — ADR-0015
+  - [x] Actor-scoped incident detail read — ADR-0016
 Location/PostGIS
 Dispatch
 Realtime
