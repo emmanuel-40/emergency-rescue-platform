@@ -200,6 +200,24 @@ services:
       db:
         condition: service_healthy
 
+  # Separate relay: publishes committed incident outbox rows to RabbitMQ.
+  # No host ports; logs via `docker compose logs incident-outbox`.
+  incident-outbox:
+    profiles: ["incident-outbox"]
+    build: ./services/incident-service
+    environment:
+      INCIDENT_SERVICE_NAME: incident-outbox
+      INCIDENT_ENVIRONMENT: local-docker
+      INCIDENT_LOG_LEVEL: INFO
+      INCIDENT_DATABASE_URL: postgresql://incident:${INCIDENT_PASSWORD:-demo_only_do_not_use}@db:5432/incident
+      INCIDENT_RABBITMQ_URL: amqp://${RABBITMQ_USER:-demo}:${RABBITMQ_PASSWORD:-demo_only_do_not_use}@rabbitmq:5672/
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    command: ["python", "-m", "app.outbox.worker"]
+
   incident-tests:
     profiles: ["incident-tests"]
     build:

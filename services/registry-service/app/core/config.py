@@ -38,7 +38,9 @@ class Settings(BaseSettings):
     jwt_audience: str = "emergency-rescue-demo"
 
     readiness_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
-    consumer_retry_delay_seconds: float = Field(default=2.0, gt=0, le=60)
+    # Capped exponential backoff + jitter for transient consumer failures.
+    consumer_retry_base_seconds: float = Field(default=1.0, gt=0)
+    consumer_retry_max_seconds: float = Field(default=60.0, gt=0)
 
 
 @lru_cache

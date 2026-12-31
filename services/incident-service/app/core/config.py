@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     port: int = Field(default=8003, ge=1, le=65535)
 
     database_url: str = "postgresql://incident:demo@localhost:5432/incident"
+    rabbitmq_url: str = "amqp://demo:demo@localhost:5672/"
 
     # Same DEMO-only signing inputs as identity, treated as a wire contract.
     # No runtime call to identity; see ADR-0015.
@@ -52,6 +53,13 @@ class Settings(BaseSettings):
         return value
 
     readiness_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
+
+    # Outbox worker: bounded batches and capped exponential backoff + jitter keep
+    # a broker outage from turning into a hot loop or synchronized retries.
+    outbox_poll_interval_seconds: float = Field(default=2.0, gt=0, le=60)
+    outbox_batch_size: int = Field(default=20, ge=1, le=500)
+    outbox_retry_base_seconds: float = Field(default=1.0, gt=0)
+    outbox_retry_max_seconds: float = Field(default=60.0, gt=0)
 
 
 @lru_cache

@@ -180,6 +180,23 @@ docker compose --profile registry up -d registry
 docker compose --profile registry-tests run --rm registry-tests
 ```
 
+## Incident outbox publisher (step 21)
+
+The `incident-outbox` profile runs a separate worker that claims pending
+incident outbox rows with `FOR UPDATE SKIP LOCKED`, publishes them to the
+durable topic exchange `incident.events` (routing key = event type) with broker
+confirms, and marks them published. Failures get capped exponential backoff with
+jitter; delivery is at-least-once, so consumers must dedupe on `event_id`.
+Identity/registry retry paths use the same jittered backoff approach. See
+ADR-0021 and ADR-0022.
+
+```powershell
+docker compose --profile incident up -d --build --wait incident
+docker compose exec incident alembic upgrade head
+docker compose --profile incident-outbox up -d --build incident-outbox
+docker compose logs -f incident-outbox
+```
+
 ## Incident service boundary (step 13)
 
 Incident is a third bounded context with its own `incident` Postgres role and

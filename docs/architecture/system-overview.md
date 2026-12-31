@@ -60,6 +60,8 @@ not-owned rows. Reporter cancellation allows only `reported -> cancelled`; a DEM
 dispatcher allow-list (`INCIDENT_DISPATCHER_IDS`, no JWT role claim) can view the
 queue and triage `reported -> triaged`. Status changes write the incident row, an
 `incident_status_events` audit row, and an `outbox_events` row in the same DB
-transaction under row locks (no outbox publisher yet). Intake accepts optional WGS84
+transaction under row locks. A separate incident-outbox worker publishes pending
+events to durable RabbitMQ exchange `incident.events` with confirms and jittered
+backoff (at-least-once; dedupe by `event_id`). Intake accepts optional WGS84
 coordinates stored as indexed PostGIS `geography(Point, 4326)`.
-See ADR-0010 through ADR-0021.
+See ADR-0010 through ADR-0022.
