@@ -1,0 +1,1 @@
+"""Outbox event factories for incident-owned integration events."""

@@ -13,7 +13,7 @@ from sqlalchemy import delete, select
 
 from app.core.config import Settings
 from app.core.tokens import ALGORITHM
-from app.db.models import Incident, IncidentStatusEvent
+from app.db.models import Incident, IncidentStatusEvent, OutboxEvent
 from app.db.session import build_engine, build_sessionmaker
 from app.main import app
 
@@ -42,6 +42,9 @@ def _cleanup(incident_ids: list[uuid.UUID]) -> None:
         try:
             async with factory() as session:
                 await session.execute(
+                    delete(OutboxEvent).where(OutboxEvent.aggregate_id.in_(incident_ids))
+                )
+                await session.execute(
                     delete(IncidentStatusEvent).where(IncidentStatusEvent.incident_id.in_(incident_ids))
                 )
                 await session.execute(delete(Incident).where(Incident.id.in_(incident_ids)))
@@ -52,6 +55,26 @@ def _cleanup(incident_ids: list[uuid.UUID]) -> None:
     asyncio.run(run())
 
 
+
+
+def _outbox_types(incident_id: uuid.UUID) -> list[str]:
+    async def run() -> list[str]:
+        engine = build_engine(Settings())
+        factory = build_sessionmaker(engine)
+        try:
+            async with factory() as session:
+                rows = (
+                    await session.execute(
+                        select(OutboxEvent.event_type)
+                        .where(OutboxEvent.aggregate_id == incident_id)
+                        .order_by(OutboxEvent.occurred_at.asc(), OutboxEvent.id.asc())
+                    )
+                ).scalars().all()
+                return list(rows)
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(run())
 def _event_statuses(incident_id: uuid.UUID) -> list[tuple[str | None, str]]:
     async def run() -> list[tuple[str | None, str]]:
         engine = build_engine(Settings())
@@ -113,6 +136,7 @@ def test_dispatcher_can_triage_and_queue(monkeypatch: pytest.MonkeyPatch) -> Non
             assert body["id"] == str(incident_id)
 
             assert _event_statuses(incident_id) == [(None, "reported"), ("reported", "triaged")]
+            assert _outbox_types(incident_id) == ["incident.reported", "incident.triaged"]
 
             repeat = client.post(f"/v1/incidents/{incident_id}/triage", headers=dispatcher)
             assert repeat.status_code == 409

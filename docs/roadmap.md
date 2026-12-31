@@ -22,7 +22,8 @@ Incident
   - [x] Actor-scoped incident detail read — ADR-0016
   - [x] Actor-scoped incident cancellation transition — ADR-0017
   - [x] Incident status audit trail (same-tx, actor-scoped) — ADR-0019
-  - [x] Dispatcher triage queue + reported->triaged transition — ADR-0020
+  - [x] Dispatcher triage queue + reported->triaged transition � ADR-0020
+  - [x] Incident transactional outbox (state+audit+event, no publisher) � ADR-0021
 Location/PostGIS
   - [x] PostGIS geography location on incident intake — ADR-0018
 Dispatch

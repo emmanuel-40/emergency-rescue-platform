@@ -13,7 +13,7 @@ from sqlalchemy import delete, select
 
 from app.core.config import Settings
 from app.core.tokens import ALGORITHM
-from app.db.models import Incident, IncidentStatusEvent
+from app.db.models import Incident, IncidentStatusEvent, OutboxEvent
 from app.db.session import build_engine, build_sessionmaker
 from app.main import app
 
@@ -42,6 +42,9 @@ def _cleanup(incident_ids: list[uuid.UUID]) -> None:
         try:
             async with factory() as session:
                 await session.execute(
+                    delete(OutboxEvent).where(OutboxEvent.aggregate_id.in_(incident_ids))
+                )
+                await session.execute(
                     delete(IncidentStatusEvent).where(
                         IncidentStatusEvent.incident_id.in_(incident_ids)
                     )
@@ -68,6 +71,26 @@ def _count_events(incident_id: uuid.UUID) -> int:
                     )
                 ).scalars().all()
                 return len(rows)
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(run())
+
+
+def _outbox_rows(incident_id: uuid.UUID) -> list[tuple[str, dict[str, str]]]:
+    async def run() -> list[tuple[str, dict[str, str]]]:
+        engine = build_engine(Settings())
+        factory = build_sessionmaker(engine)
+        try:
+            async with factory() as session:
+                rows = (
+                    await session.execute(
+                        select(OutboxEvent.event_type, OutboxEvent.payload)
+                        .where(OutboxEvent.aggregate_id == incident_id)
+                        .order_by(OutboxEvent.occurred_at.asc(), OutboxEvent.id.asc())
+                    )
+                ).all()
+                return [(r[0], dict(r[1])) for r in rows]
         finally:
             await engine.dispose()
 
@@ -113,9 +136,19 @@ def test_status_events_are_recorded_and_actor_scoped() -> None:
             assert after[1]["from_status"] == "reported"
             assert after[1]["actor_identity_id"] == str(alice_id)
 
+            outbox = _outbox_rows(incident_id)
+            assert [row[0] for row in outbox] == ["incident.reported", "incident.cancelled"]
+            assert outbox[0][1] == {
+                "incident_id": str(incident_id),
+                "actor_identity_id": str(alice_id),
+                "status": "reported",
+            }
+            assert outbox[1][1]["status"] == "cancelled"
+
             repeat = client.post(f"/v1/incidents/{incident_id}/cancel", headers=alice)
             assert repeat.status_code == 409
             assert _count_events(incident_id) == 2
+            assert len(_outbox_rows(incident_id)) == 2
 
             not_owned = client.get(f"/v1/incidents/{incident_id}/events", headers=bob)
             assert not_owned.status_code == 404

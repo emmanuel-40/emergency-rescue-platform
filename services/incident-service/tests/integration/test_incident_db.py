@@ -31,7 +31,12 @@ def test_incident_schema_is_migrated_and_owns_rows() -> None:
                             text("SELECT version_num FROM alembic_version")
                         )
                     ).scalar_one()
-                    assert version == "0003"
+                    assert version == "0004"
+
+                    outbox_table: str | None = (
+                        await session.execute(text("SELECT to_regclass('public.outbox_events')"))
+                    ).scalar_one()
+                    assert outbox_table == "outbox_events"
 
                     reporter_id = uuid.uuid4()
                     incident_id = uuid.uuid4()

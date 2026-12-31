@@ -13,7 +13,7 @@ from sqlalchemy import delete
 
 from app.core.config import Settings
 from app.core.tokens import ALGORITHM
-from app.db.models import Incident
+from app.db.models import Incident, OutboxEvent
 from app.db.session import build_engine, build_sessionmaker
 from app.main import app
 
@@ -41,6 +41,9 @@ def _cleanup(incident_ids: list[uuid.UUID]) -> None:
         factory = build_sessionmaker(engine)
         try:
             async with factory() as session:
+                await session.execute(
+                    delete(OutboxEvent).where(OutboxEvent.aggregate_id.in_(incident_ids))
+                )
                 await session.execute(delete(Incident).where(Incident.id.in_(incident_ids)))
                 await session.commit()
         finally:
