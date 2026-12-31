@@ -6,17 +6,26 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 IncidentType = Literal["fire", "medical", "collision", "other"]
 IncidentStatus = Literal["reported", "triaged", "resolved", "cancelled"]
 
 
 class IncidentCreate(BaseModel):
-    """Bounded DEMO intake payload; location and dispatch are added later."""
+    """Bounded DEMO intake payload; dispatch is added later."""
 
     incident_type: IncidentType
     description: str = Field(min_length=10, max_length=5000)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+
+    @model_validator(mode="after")
+    def validate_location_pair(self) -> IncidentCreate:
+        """Require both WGS84 coordinates or neither; omitting location is valid."""
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("latitude and longitude must be provided together")
+        return self
 
 
 class IncidentRead(BaseModel):
@@ -30,3 +39,5 @@ class IncidentRead(BaseModel):
     description: str
     status: IncidentStatus
     created_at: datetime
+    latitude: float | None = None
+    longitude: float | None = None

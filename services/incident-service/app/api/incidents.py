@@ -3,17 +3,40 @@
 from __future__ import annotations
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import func, insert, select
+from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_actor, get_session
+from app.db.geo import GeographyPoint, Geometry
 from app.db.models import Incident
 from app.schemas.incident import IncidentCreate, IncidentRead
 
 router = APIRouter(prefix="/v1/incidents", tags=["incidents"])
+
+# Read coordinates via PostGIS instead of binding raw geography values.
+LATITUDE = func.ST_Y(Incident.location.cast(Geometry)).label("latitude")
+LONGITUDE = func.ST_X(Incident.location.cast(Geometry)).label("longitude")
+INCIDENT_SELECT = select(Incident, LATITUDE, LONGITUDE)
+
+
+def _incident_read(row: Row[Any]) -> IncidentRead:
+    """Build the public view from an incident row and its PostGIS coordinates."""
+    return IncidentRead.model_validate(
+        {
+            "id": row[0].id,
+            "reporter_identity_id": row[0].reporter_identity_id,
+            "incident_type": row[0].incident_type,
+            "description": row[0].description,
+            "status": row[0].status,
+            "created_at": row[0].created_at,
+            "latitude": row.latitude,
+            "longitude": row.longitude,
+        }
+    )
 
 
 @router.post("", response_model=IncidentRead, status_code=status.HTTP_201_CREATED)
@@ -23,16 +46,23 @@ async def create_incident(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> IncidentRead:
     """Store a DEMO report with the opaque identity id from the verified token."""
-    incident = Incident(
-        reporter_identity_id=actor,
-        incident_type=payload.incident_type,
-        description=payload.description,
-        status="reported",
-    )
-    session.add(incident)
+    values: dict[str, Any] = {
+        "reporter_identity_id": actor,
+        "incident_type": payload.incident_type,
+        "description": payload.description,
+        "status": "reported",
+    }
+    if payload.latitude is not None and payload.longitude is not None:
+        values["location"] = func.ST_SetSRID(
+            func.ST_MakePoint(payload.longitude, payload.latitude), 4326
+        ).cast(GeographyPoint())
+
+    incident_id = (
+        await session.execute(insert(Incident).values(**values).returning(Incident.id))
+    ).scalar_one()
+    row = (await session.execute(INCIDENT_SELECT.where(Incident.id == incident_id))).one()
     await session.commit()
-    await session.refresh(incident)
-    return IncidentRead.model_validate(incident)
+    return _incident_read(row)
 
 
 @router.get("", response_model=list[IncidentRead])
@@ -44,13 +74,12 @@ async def list_incidents(
 ) -> list[IncidentRead]:
     """Return only the authenticated actor's reports, newest first."""
     result = await session.execute(
-        select(Incident)
-        .where(Incident.reporter_identity_id == actor)
+        INCIDENT_SELECT.where(Incident.reporter_identity_id == actor)
         .order_by(Incident.created_at.desc(), Incident.id.desc())
         .limit(limit)
         .offset(offset)
     )
-    return [IncidentRead.model_validate(row) for row in result.scalars().all()]
+    return [_incident_read(row) for row in result.all()]
 
 
 @router.get("/{incident_id}", response_model=IncidentRead)
@@ -65,15 +94,15 @@ async def get_incident(
     the existence of other actors' reports.
     """
     result = await session.execute(
-        select(Incident).where(
+        INCIDENT_SELECT.where(
             Incident.id == incident_id,
             Incident.reporter_identity_id == actor,
         )
     )
-    incident = result.scalar_one_or_none()
-    if incident is None:
+    row = result.one_or_none()
+    if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="incident not found")
-    return IncidentRead.model_validate(incident)
+    return _incident_read(row)
 
 
 @router.post("/{incident_id}/cancel", response_model=IncidentRead)
@@ -89,16 +118,15 @@ async def cancel_incident(
     return 409 so clients see an explicit transition conflict.
     """
     result = await session.execute(
-        select(Incident)
-        .where(
+        INCIDENT_SELECT.where(
             Incident.id == incident_id,
             Incident.reporter_identity_id == actor,
-        )
-        .with_for_update()
+        ).with_for_update()
     )
-    incident = result.scalar_one_or_none()
-    if incident is None:
+    row = result.one_or_none()
+    if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="incident not found")
+    incident = row[0]
     if incident.status != "reported":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -108,4 +136,4 @@ async def cancel_incident(
     incident.status = "cancelled"
     await session.commit()
     await session.refresh(incident)
-    return IncidentRead.model_validate(incident)
+    return _incident_read(row)

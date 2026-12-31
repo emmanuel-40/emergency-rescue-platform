@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
+from app.db.geo import GeographyPoint
 
 
 class Incident(Base):
@@ -34,6 +35,10 @@ class Incident(Base):
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    # Deferred: coordinates are read through PostGIS ST_X/ST_Y expressions.
+    location: Mapped[str | None] = mapped_column(
+        GeographyPoint(), nullable=True, deferred=True
     )
 
     __table_args__ = (

@@ -208,8 +208,14 @@ stored with the verified `sub` as opaque `reporter_identity_id`; list/detail
 reads and cancellation only affect rows for that actor. Missing and not-owned
 ids return the same `404` to avoid leaking existence; reporter cancellation
 allows only `reported -> cancelled` and returns `409` for invalid transitions.
-There is no runtime identity call, registry role lookup, location, dispatch or
-broker publishing in this step. See ADR-0015, ADR-0016 and ADR-0017.
+There is no runtime identity call, registry role lookup, dispatch or broker
+publishing in this step. Intake also accepts optional WGS84 `latitude` and
+`longitude` (both or neither) and stores them in an indexed PostGIS
+`geography(Point, 4326)` column for future distance queries. On an existing
+local DEMO volume, enable PostGIS once with
+`docker compose exec db psql -U identity -d incident -c "CREATE EXTENSION IF NOT EXISTS postgis;"`
+(fresh volumes run it automatically from `docker/init/02-incident.sh`).
+See ADR-0015, ADR-0016, ADR-0017 and ADR-0018.
 
 ```powershell
 docker compose exec incident alembic upgrade head
@@ -255,6 +261,7 @@ function Write-JsonFile([string]$name, [hashtable]$data) {
 }
 $bodyA = Write-JsonFile "incident-smoke-a.json" @{
   incident_type = "fire"; description = "DEMO fire report for actor A"
+  latitude = 51.5074; longitude = -0.1278
 }
 $bodyB = Write-JsonFile "incident-smoke-b.json" @{
   incident_type = "medical"; description = "DEMO medical report for actor B"
@@ -275,10 +282,22 @@ curl.exe -i -sS -H "Authorization: Bearer $($bob.Token)" "http://localhost:8003/
 curl.exe -i -sS -X POST -H "Authorization: Bearer $($alice.Token)" "http://localhost:8003/v1/incidents/$incidentId/cancel"
 curl.exe -i -sS -X POST -H "Authorization: Bearer $($alice.Token)" "http://localhost:8003/v1/incidents/$incidentId/cancel"
 
+# Optional location check: invalid bounds = 422, half pair = 422.
+$badBounds = Write-JsonFile "incident-smoke-bad.json" @{
+  incident_type = "fire"; description = "DEMO out of range coordinates"
+  latitude = 95.0; longitude = 0.0
+}
+$halfPair = Write-JsonFile "incident-smoke-half.json" @{
+  incident_type = "fire"; description = "DEMO missing longitude"
+  latitude = 51.5
+}
+curl.exe -i -sS -X POST -H "Authorization: Bearer $($alice.Token)" -H "Content-Type: application/json" --data-binary "@$badBounds" http://localhost:8003/v1/incidents
+curl.exe -i -sS -X POST -H "Authorization: Bearer $($alice.Token)" -H "Content-Type: application/json" --data-binary "@$halfPair" http://localhost:8003/v1/incidents
+
 # DEMO cleanup: remove only the smoke actors' rows.
 docker compose exec db psql -U incident -d incident -c "DELETE FROM incidents;"
 docker compose exec db psql -U identity -d identity -c "DELETE FROM outbox_events WHERE aggregate_id IN ('$($alice.IdentityId)', '$($bob.IdentityId)');"
 docker compose exec db psql -U identity -d identity -c "DELETE FROM identities WHERE id IN ('$($alice.IdentityId)', '$($bob.IdentityId)');"
-Remove-Item $bodyA, $bodyB -Force
+Remove-Item $bodyA, $bodyB, $badBounds, $halfPair -Force
 ```
 
