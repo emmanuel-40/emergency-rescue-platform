@@ -11,6 +11,7 @@ from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_actor, get_session
+from app.core.config import Settings, get_settings
 from app.db.geo import GeographyPoint, Geometry
 from app.db.models import Incident, IncidentStatusEvent
 from app.schemas.incident import IncidentCreate, IncidentRead, IncidentStatusEventRead
@@ -21,6 +22,19 @@ router = APIRouter(prefix="/v1/incidents", tags=["incidents"])
 LATITUDE = func.ST_Y(Incident.location.cast(Geometry)).label("latitude")
 LONGITUDE = func.ST_X(Incident.location.cast(Geometry)).label("longitude")
 INCIDENT_SELECT = select(Incident, LATITUDE, LONGITUDE)
+
+
+async def get_dispatcher_actor(
+    actor: Annotated[uuid.UUID, Depends(get_current_actor)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> uuid.UUID:
+    """Allow only configured DEMO dispatcher identities (no JWT role claim)."""
+    if actor not in settings.dispatcher_ids:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="dispatcher access required",
+        )
+    return actor
 
 
 def _incident_read(row: Row[Any]) -> IncidentRead:
@@ -90,6 +104,22 @@ async def list_incidents(
     return [_incident_read(row) for row in result.all()]
 
 
+@router.get("/dispatch/queue", response_model=list[IncidentRead])
+async def list_dispatch_queue(
+    _dispatcher: Annotated[uuid.UUID, Depends(get_dispatcher_actor)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[IncidentRead]:
+    """Return DEMO dispatch queue for configured dispatcher identities only."""
+    result = await session.execute(
+        INCIDENT_SELECT.order_by(Incident.created_at.desc(), Incident.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    return [_incident_read(row) for row in result.all()]
+
+
 @router.get("/{incident_id}", response_model=IncidentRead)
 async def get_incident(
     incident_id: uuid.UUID,
@@ -110,6 +140,40 @@ async def get_incident(
     row = result.one_or_none()
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="incident not found")
+    return _incident_read(row)
+
+
+@router.post("/{incident_id}/triage", response_model=IncidentRead)
+async def triage_incident(
+    incident_id: uuid.UUID,
+    dispatcher: Annotated[uuid.UUID, Depends(get_dispatcher_actor)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> IncidentRead:
+    """Move a reported incident to triaged; dispatcher-only, atomic + audited."""
+    result = await session.execute(
+        INCIDENT_SELECT.where(Incident.id == incident_id).with_for_update()
+    )
+    row = result.one_or_none()
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="incident not found")
+    incident = row[0]
+    if incident.status != "reported":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="incident cannot be triaged from its current status",
+        )
+
+    incident.status = "triaged"
+    session.add(
+        IncidentStatusEvent(
+            incident_id=incident.id,
+            actor_identity_id=dispatcher,
+            from_status="reported",
+            to_status="triaged",
+        )
+    )
+    await session.commit()
+    await session.refresh(incident)
     return _incident_read(row)
 
 
