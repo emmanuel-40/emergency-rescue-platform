@@ -58,7 +58,8 @@ not JWT claims. Incident stores an opaque `reporter_identity_id` and never
 queries identity or registry; reporter reads/cancel/events return 404 for missing or
 not-owned rows. Reporter cancellation allows only `reported -> cancelled`; a DEMO
 dispatcher allow-list (`INCIDENT_DISPATCHER_IDS`, no JWT role claim) can view the
-queue and triage `reported -> triaged`. Status transitions are append-audited
-atomically (`incident_status_events`) under row locks. Intake accepts optional WGS84
+queue and triage `reported -> triaged`. Status changes write the incident row, an
+`incident_status_events` audit row, and an `outbox_events` row in the same DB
+transaction under row locks (no outbox publisher yet). Intake accepts optional WGS84
 coordinates stored as indexed PostGIS `geography(Point, 4326)`.
-See ADR-0010 through ADR-0020.
+See ADR-0010 through ADR-0021.

@@ -14,6 +14,12 @@ from app.api.deps import get_current_actor, get_session
 from app.core.config import Settings, get_settings
 from app.db.geo import GeographyPoint, Geometry
 from app.db.models import Incident, IncidentStatusEvent
+from app.outbox.events import (
+    INCIDENT_CANCELLED,
+    INCIDENT_REPORTED,
+    INCIDENT_TRIAGED,
+    incident_status_changed,
+)
 from app.schemas.incident import IncidentCreate, IncidentRead, IncidentStatusEventRead
 
 router = APIRouter(prefix="/v1/incidents", tags=["incidents"])
@@ -80,6 +86,14 @@ async def create_incident(
             actor_identity_id=actor,
             from_status=None,
             to_status="reported",
+        )
+    )
+    session.add(
+        incident_status_changed(
+            event_type=INCIDENT_REPORTED,
+            incident_id=incident_id,
+            actor_identity_id=actor,
+            status="reported",
         )
     )
     row = (await session.execute(INCIDENT_SELECT.where(Incident.id == incident_id))).one()
@@ -172,6 +186,14 @@ async def triage_incident(
             to_status="triaged",
         )
     )
+    session.add(
+        incident_status_changed(
+            event_type=INCIDENT_TRIAGED,
+            incident_id=incident.id,
+            actor_identity_id=dispatcher,
+            status="triaged",
+        )
+    )
     await session.commit()
     await session.refresh(incident)
     return _incident_read(row)
@@ -212,6 +234,14 @@ async def cancel_incident(
             actor_identity_id=actor,
             from_status="reported",
             to_status="cancelled",
+        )
+    )
+    session.add(
+        incident_status_changed(
+            event_type=INCIDENT_CANCELLED,
+            incident_id=incident.id,
+            actor_identity_id=actor,
+            status="cancelled",
         )
     )
     await session.commit()
