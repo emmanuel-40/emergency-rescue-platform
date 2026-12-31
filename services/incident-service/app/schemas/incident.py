@@ -41,3 +41,16 @@ class IncidentRead(BaseModel):
     created_at: datetime
     latitude: float | None = None
     longitude: float | None = None
+
+
+class IncidentStatusEventRead(BaseModel):
+    """Public audit event for an incident the actor is allowed to view."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    incident_id: uuid.UUID
+    actor_identity_id: uuid.UUID
+    from_status: IncidentStatus | None
+    to_status: IncidentStatus
+    created_at: datetime

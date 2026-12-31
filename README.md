@@ -203,19 +203,18 @@ Invoke-WebRequest http://localhost:8003/health/ready
 
 Incident now verifies identity's Bearer token locally and exposes
 `POST /v1/incidents`, `GET /v1/incidents`, `GET /v1/incidents/{incident_id}`,
-and `POST /v1/incidents/{incident_id}/cancel` on loopback port 8003. Reports are
-stored with the verified `sub` as opaque `reporter_identity_id`; list/detail
-reads and cancellation only affect rows for that actor. Missing and not-owned
-ids return the same `404` to avoid leaking existence; reporter cancellation
-allows only `reported -> cancelled` and returns `409` for invalid transitions.
-There is no runtime identity call, registry role lookup, dispatch or broker
-publishing in this step. Intake also accepts optional WGS84 `latitude` and
-`longitude` (both or neither) and stores them in an indexed PostGIS
-`geography(Point, 4326)` column for future distance queries. On an existing
-local DEMO volume, enable PostGIS once with
-`docker compose exec db psql -U identity -d incident -c "CREATE EXTENSION IF NOT EXISTS postgis;"`
+`POST /v1/incidents/{incident_id}/cancel`, and `GET /v1/incidents/{incident_id}/events`
+on loopback port 8003. Reports are stored with the verified `sub` as opaque
+`reporter_identity_id`; reads/cancel/events only affect rows for that actor.
+Missing and not-owned ids return the same `404` to avoid leaking existence;
+reporter cancellation allows only `reported -> cancelled` and returns `409` for
+invalid transitions. Status transitions are append-audited in the same DB
+transaction (`incident_status_events`). Intake also accepts optional WGS84
+`latitude`/`longitude` (both or neither) stored as indexed PostGIS
+`geography(Point, 4326)`. On an existing local DEMO volume, enable PostGIS once
+with `docker compose exec db psql -U identity -d incident -c "CREATE EXTENSION IF NOT EXISTS postgis;"`
 (fresh volumes run it automatically from `docker/init/02-incident.sh`).
-See ADR-0015, ADR-0016, ADR-0017 and ADR-0018.
+See ADR-0015 through ADR-0019.
 
 ```powershell
 docker compose exec incident alembic upgrade head
