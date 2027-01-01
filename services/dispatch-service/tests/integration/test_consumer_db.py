@@ -40,7 +40,9 @@ def test_incident_event_is_projected_idempotently() -> None:
         connection = await aio_pika.connect_robust(settings.rabbitmq_url)
         async with connection:
             channel = await connection.channel()
-            exchange = await channel.declare_exchange(EXCHANGE_NAME, ExchangeType.TOPIC, durable=True)
+            exchange = await channel.declare_exchange(
+                EXCHANGE_NAME, ExchangeType.TOPIC, durable=True
+            )
             # Declare/bind queue before publish so messages are routed.
             queue = await channel.declare_queue(QUEUE_NAME, durable=True)
             await queue.bind(exchange, routing_key="incident.reported")
