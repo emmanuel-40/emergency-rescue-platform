@@ -50,6 +50,8 @@ Incident
 
   - [x] Incident transactional outbox (state+audit+event, no publisher) - ADR-0021
   - [x] Incident outbox publisher worker (RabbitMQ, jittered backoff) - ADR-0022
+  - [x] Incident resolve transition (dispatcher, audited + outbox)
+  - [x] Dispatch projection service consumes incident.events (idempotent inbox) - ADR-0023
 
 Location/PostGIS
 

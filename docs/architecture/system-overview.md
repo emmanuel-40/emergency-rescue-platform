@@ -62,6 +62,7 @@ queue and triage `reported -> triaged`. Status changes write the incident row, a
 `incident_status_events` audit row, and an `outbox_events` row in the same DB
 transaction under row locks. A separate incident-outbox worker publishes pending
 events to durable RabbitMQ exchange `incident.events` with confirms and jittered
-backoff (at-least-once; dedupe by `event_id`). Intake accepts optional WGS84
-coordinates stored as indexed PostGIS `geography(Point, 4326)`.
-See ADR-0010 through ADR-0022.
+backoff (at-least-once; dedupe by `event_id`). Dispatch-service owns its own DB and
+consumes `incident.events` into an idempotent projection/inbox (dedupe by `event_id`).
+Intake accepts optional WGS84 coordinates stored as indexed PostGIS `geography(Point, 4326)`.
+See ADR-0010 through ADR-0023.

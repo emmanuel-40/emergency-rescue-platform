@@ -240,5 +240,59 @@ services:
         condition: service_healthy
     command: ["python", "-m", "pytest", "tests/integration"]
 
+  # Dispatch projection service: owns its own DB and consumes incident.events.
+  dispatch:
+    profiles: ["dispatch"]
+    build: ./services/dispatch-service
+    environment:
+      DISPATCH_SERVICE_NAME: dispatch
+      DISPATCH_ENVIRONMENT: local-docker
+      DISPATCH_LOG_LEVEL: INFO
+      DISPATCH_HOST: 0.0.0.0
+      DISPATCH_PORT: 8004
+      DISPATCH_DATABASE_URL: postgresql://dispatch:${DISPATCH_PASSWORD:-demo_only_do_not_use}@db:5432/dispatch
+      DISPATCH_RABBITMQ_URL: amqp://${RABBITMQ_USER:-demo}:${RABBITMQ_PASSWORD:-demo_only_do_not_use}@rabbitmq:5672/
+      DISPATCH_READINESS_TIMEOUT_SECONDS: 2.0
+    ports:
+      - "127.0.0.1:${DISPATCH_HOST_PORT:-8004}:8004"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  dispatch-consumer:
+    profiles: ["dispatch"]
+    build: ./services/dispatch-service
+    environment:
+      DISPATCH_SERVICE_NAME: dispatch-consumer
+      DISPATCH_ENVIRONMENT: local-docker
+      DISPATCH_LOG_LEVEL: INFO
+      DISPATCH_DATABASE_URL: postgresql://dispatch:${DISPATCH_PASSWORD:-demo_only_do_not_use}@db:5432/dispatch
+      DISPATCH_RABBITMQ_URL: amqp://${RABBITMQ_USER:-demo}:${RABBITMQ_PASSWORD:-demo_only_do_not_use}@rabbitmq:5672/
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    command: ["python", "-m", "app.consumer.worker"]
+
+  dispatch-tests:
+    profiles: ["dispatch-tests"]
+    build:
+      context: ./services/dispatch-service
+      dockerfile: Dockerfile.test
+    environment:
+      DISPATCH_SERVICE_NAME: dispatch-tests
+      DISPATCH_ENVIRONMENT: local-docker-test
+      DISPATCH_LOG_LEVEL: WARNING
+      DISPATCH_DATABASE_URL: postgresql://dispatch:${DISPATCH_PASSWORD:-demo_only_do_not_use}@db:5432/dispatch
+      DISPATCH_RABBITMQ_URL: amqp://${RABBITMQ_USER:-demo}:${RABBITMQ_PASSWORD:-demo_only_do_not_use}@rabbitmq:5672/
+      DISPATCH_RUN_INTEGRATION: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    command: ["python", "-m", "pytest", "tests/integration"]
+
 volumes:
   identity_db_data:

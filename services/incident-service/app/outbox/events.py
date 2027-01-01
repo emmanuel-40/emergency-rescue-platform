@@ -12,6 +12,7 @@ from app.db.models import OutboxEvent
 
 INCIDENT_REPORTED = "incident.reported"
 INCIDENT_TRIAGED = "incident.triaged"
+INCIDENT_RESOLVED = "incident.resolved"
 INCIDENT_CANCELLED = "incident.cancelled"
 
 
