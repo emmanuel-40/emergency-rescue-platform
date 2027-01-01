@@ -7,6 +7,7 @@ import uuid
 from app.outbox.events import (
     INCIDENT_CANCELLED,
     INCIDENT_REPORTED,
+    INCIDENT_RESOLVED,
     INCIDENT_TRIAGED,
     incident_status_changed,
 )
@@ -33,3 +34,4 @@ def test_incident_outbox_event_carries_ids_and_status_only() -> None:
     assert event.attempts == 0
     assert INCIDENT_REPORTED == "incident.reported"
     assert INCIDENT_CANCELLED == "incident.cancelled"
+    assert INCIDENT_RESOLVED == "incident.resolved"

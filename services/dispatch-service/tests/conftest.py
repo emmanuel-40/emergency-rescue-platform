@@ -1,0 +1,16 @@
+"""Integration tests need the Compose DB and broker; skip by default."""
+
+from __future__ import annotations
+
+import os
+
+import pytest
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    if os.getenv("DISPATCH_RUN_INTEGRATION") == "1":
+        return
+    skip = pytest.mark.skip(reason="requires the Compose db/broker; set DISPATCH_RUN_INTEGRATION=1")
+    for item in items:
+        if "integration" in item.keywords:
+            item.add_marker(skip)

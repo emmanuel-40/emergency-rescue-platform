@@ -317,3 +317,19 @@ docker compose exec db psql -U identity -d identity -c "DELETE FROM identities W
 Remove-Item $bodyA, $bodyB, $badBounds, $halfPair -Force
 ```
 
+
+
+## Dispatch projection (step 23)
+
+`dispatch-service` is a separate bounded context with its own DB/role. Its
+consumer binds a durable queue to `incident.events` and projects
+`incident.reported/triaged/resolved/cancelled` into
+`dispatch_incident_projection` with inbox dedupe on `event_id` (at-least-once).
+Incident also supports dispatcher `resolve` (`triaged -> resolved`) with audit+outbox.
+
+```powershell
+docker compose --profile dispatch up -d --build dispatch
+docker compose exec dispatch alembic upgrade head
+docker compose --profile dispatch up -d --build dispatch-consumer
+docker compose --profile dispatch-tests run --build --rm dispatch-tests
+```

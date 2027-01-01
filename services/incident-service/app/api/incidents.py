@@ -17,6 +17,7 @@ from app.db.models import Incident, IncidentStatusEvent
 from app.outbox.events import (
     INCIDENT_CANCELLED,
     INCIDENT_REPORTED,
+    INCIDENT_RESOLVED,
     INCIDENT_TRIAGED,
     incident_status_changed,
 )
@@ -192,6 +193,48 @@ async def triage_incident(
             incident_id=incident.id,
             actor_identity_id=dispatcher,
             status="triaged",
+        )
+    )
+    await session.commit()
+    await session.refresh(incident)
+    return _incident_read(row)
+
+
+@router.post("/{incident_id}/resolve", response_model=IncidentRead)
+async def resolve_incident(
+    incident_id: uuid.UUID,
+    dispatcher: Annotated[uuid.UUID, Depends(get_dispatcher_actor)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> IncidentRead:
+    """Move a triaged incident to resolved; dispatcher-only, atomic + audited."""
+    result = await session.execute(
+        INCIDENT_SELECT.where(Incident.id == incident_id).with_for_update()
+    )
+    row = result.one_or_none()
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="incident not found")
+    incident = row[0]
+    if incident.status != "triaged":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="incident cannot be resolved from its current status",
+        )
+
+    incident.status = "resolved"
+    session.add(
+        IncidentStatusEvent(
+            incident_id=incident.id,
+            actor_identity_id=dispatcher,
+            from_status="triaged",
+            to_status="resolved",
+        )
+    )
+    session.add(
+        incident_status_changed(
+            event_type=INCIDENT_RESOLVED,
+            incident_id=incident.id,
+            actor_identity_id=dispatcher,
+            status="resolved",
         )
     )
     await session.commit()

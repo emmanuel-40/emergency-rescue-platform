@@ -141,6 +141,24 @@ def test_dispatcher_can_triage_and_queue(monkeypatch: pytest.MonkeyPatch) -> Non
             repeat = client.post(f"/v1/incidents/{incident_id}/triage", headers=dispatcher)
             assert repeat.status_code == 409
 
+            resolved = client.post(f"/v1/incidents/{incident_id}/resolve", headers=dispatcher)
+            assert resolved.status_code == 200
+            assert resolved.json()["status"] == "resolved"
+
+            assert _event_statuses(incident_id) == [
+                (None, "reported"),
+                ("reported", "triaged"),
+                ("triaged", "resolved"),
+            ]
+            assert _outbox_types(incident_id) == [
+                "incident.reported",
+                "incident.triaged",
+                "incident.resolved",
+            ]
+
+            resolve_again = client.post(f"/v1/incidents/{incident_id}/resolve", headers=dispatcher)
+            assert resolve_again.status_code == 409
+
             reporter_cancel = client.post(f"/v1/incidents/{incident_id}/cancel", headers=reporter)
             assert reporter_cancel.status_code == 409
 
