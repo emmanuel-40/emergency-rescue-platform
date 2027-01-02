@@ -32,7 +32,7 @@ docker compose ps
 
 `--profile identity` starts Identity and only the infrastructure it needs.
 Later services get their own profiles, so we never run the full platform on
-one laptop. Infrastructure containers publish no host ports — they are
+one laptop. Infrastructure containers publish no host ports: they are
 reached by container name on the Docker network. See ADR-0002.
 
 Useful checks:
@@ -113,7 +113,7 @@ docker compose --profile identity-tests run --rm identity-tests
 
 Registration writes an `identity.registered` row into `outbox_events` in the
 **same transaction** as the identity, so a failed signup cannot leave a stray
-event. The payload carries only an id and role — never an email, password or
+event. The payload carries only an id and role, never an email, password or
 hash. A publisher worker is added in the next step; until then events stay
 unpublished. See ADR-0008.
 
